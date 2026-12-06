@@ -118,8 +118,7 @@ export default {
                 `Softban completed by ${message.author.tag}`
             );
 
-            return message.channel.send({
-                embeds: [buildEmbed('👍')]
+            return message.channel.send('👍');
             });
         } catch (error) {
             console.error('[JURUKAI SOFTBAN] Error:', error);
