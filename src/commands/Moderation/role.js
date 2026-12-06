@@ -1,4 +1,3 @@
-
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
 const APPROVE = '<:approve:1562121487165558947>';
@@ -30,7 +29,7 @@ function buildHelp(client) {
         .setDescription('Add or remove a role from a server member.')
         .addFields({
             name: ' ',
-            value: '```Syntax: ,role @user @role\nSyntax: ,role USER_ID ROLE_ID\nSyntax: ,role nickname role name\n\nAlias: ,r\nExample: ,r Marion Community```',
+            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role USER_ID ROLE_ID\n\nAlias: ,r\nExample: ,r add Marion Community```',
             inline: false
         })
         .setFooter({ text: 'Jurukai Help' });
@@ -107,6 +106,12 @@ export default {
             });
         }
 
+        let action = 'toggle';
+
+        if (['add', 'remove'].includes(args[0].toLowerCase())) {
+            action = args.shift().toLowerCase();
+        }
+
         const mentionedMember = message.mentions.members.first();
         const mentionedRole = message.mentions.roles.first();
 
@@ -117,6 +122,14 @@ export default {
             member = mentionedMember;
         } else {
             const userQuery = args[0];
+
+            if (!userQuery) {
+                return message.channel.send({
+                    embeds: [
+                        response(`${WARNING} Please provide a member.`, WARNING_COLOR)
+                    ]
+                });
+            }
 
             if (/^\d{17,20}$/.test(userQuery)) {
                 member = await guild.members.fetch(userQuery).catch(() => null);
@@ -222,17 +235,36 @@ export default {
             });
         }
 
+        const hasRole = member.roles.cache.has(role.id);
+
+        if (action === 'add' && hasRole) {
+            return message.channel.send({
+                embeds: [
+                    response(`${WARNING} ${member} already has ${role}.`, WARNING_COLOR)
+                ],
+                allowedMentions: { parse: [] }
+            });
+        }
+
+        if (action === 'remove' && !hasRole) {
+            return message.channel.send({
+                embeds: [
+                    response(`${WARNING} ${member} doesn't have ${role}.`, WARNING_COLOR)
+                ],
+                allowedMentions: { parse: [] }
+            });
+        }
+
+        const shouldAdd = action === 'add' || (action === 'toggle' && !hasRole);
+
         try {
-            if (member.roles.cache.has(role.id)) {
-                await member.roles.remove(
-                    role,
-                    `Role removed by ${message.author.tag}`
-                );
+            if (shouldAdd) {
+                await member.roles.add(role, `Role assigned by ${message.author.tag}`);
 
                 return message.channel.send({
                     embeds: [
                         response(
-                            `${APPROVE} Successfully removed ${role} from ${member}.`,
+                            `${APPROVE} Successfully added ${role} to ${member}.`,
                             SUCCESS_COLOR
                         )
                     ],
@@ -240,15 +272,12 @@ export default {
                 });
             }
 
-            await member.roles.add(
-                role,
-                `Role assigned by ${message.author.tag}`
-            );
+            await member.roles.remove(role, `Role removed by ${message.author.tag}`);
 
             return message.channel.send({
                 embeds: [
                     response(
-                        `${APPROVE} Successfully added ${role} to ${member}.`,
+                        `${APPROVE} Successfully removed ${role} from ${member}.`,
                         SUCCESS_COLOR
                     )
                 ],
