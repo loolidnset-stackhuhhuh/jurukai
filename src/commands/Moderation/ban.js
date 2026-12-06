@@ -1,6 +1,8 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
+const DENY_COLOR = 0xED4245;
+
 function getUserId(input) {
     if (!input) return null;
 
@@ -24,9 +26,7 @@ function buildHelp(client) {
             value: '```Syntax: ,ban @user [reason]\nExample: ,ban @user Raiding```',
             inline: false
         })
-        .setFooter({
-            text: 'Jurukai Help'
-        });
+        .setFooter({ text: 'Jurukai Help' });
 }
 
 export default {
@@ -85,11 +85,46 @@ export default {
         const reason = args.slice(1).join(' ') || 'No reason provided';
 
         try {
+            const targetUser = await client.users.fetch(targetId).catch(() => null);
+
             await guild.bans.create(targetId, {
                 reason: `${reason} | Banned by ${message.author.tag}`
             });
 
+            if (targetUser) {
+                const dmEmbed = new EmbedBuilder()
+                    .setColor(DENY_COLOR)
+                    .setTitle('Banned')
+                    .setDescription(
+                        `You have been banned in **${guild.name}**.`
+                    )
+                    .setThumbnail(
+                        guild.iconURL({ size: 256 }) || null
+                    )
+                    .addFields(
+                        {
+                            name: 'Moderator',
+                            value: message.author.tag,
+                            inline: false
+                        },
+                        {
+                            name: 'Reason',
+                            value: reason,
+                            inline: false
+                        }
+                    )
+                    .setFooter({
+                        text: 'If you would like to dispute this punishment, contact a staff member.'
+                    })
+                    .setTimestamp();
+
+                await targetUser.send({
+                    embeds: [dmEmbed]
+                }).catch(() => {});
+            }
+
             return message.channel.send('👍');
+
         } catch (error) {
             console.error('[JURUKAI BAN] Error:', error);
 
