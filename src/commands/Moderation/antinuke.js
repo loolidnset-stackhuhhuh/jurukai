@@ -42,11 +42,31 @@ function createResponse(color, description) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(COLORS.help)
+        .setColor(0x7B2A83)
         .setAuthor({
             name: 'Jurukai Help',
-            iconURL: client.user.displayAvatarURL()
+            iconURL: client.user.displayAvatarURL({ size: 128 })
         })
+        .setTitle('Command: antinuke')
+        .setDescription(
+            'Browse every antinuke command and configuration surface.'
+        )
+        .addFields(
+            {
+                name: 'Syntax',
+                value: '`,antinuke`',
+                inline: false
+            },
+            {
+                name: 'Example',
+                value: '`,antinuke`',
+                inline: false
+            }
+        )
+        .setFooter({
+            text: 'Jurukai Help'
+        });
+}
         .setTitle('Command: antinuke')
         .setDescription(
             'Browse every antinuke command and configuration surface.\n\n' +
