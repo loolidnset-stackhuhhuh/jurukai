@@ -28,7 +28,7 @@ function buildHelp(client) {
         .setDescription('Manage server roles.')
         .addFields({
             name: ' ',
-            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role all @role\nSyntax: ,role create <role name>\nSyntax: ,role delete <role name or ID>\n\nAlias: ,r\nExample: ,r add Marion Community\nExample: ,r all Community\nExample: ,r create Community\nExample: ,r delete Community```'
+            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role all @role\nSyntax: ,role create <role name>\nSyntax: ,role delete <role name or ID>\nSyntax: ,role color <role> <hex> [second hex]\nSyntax: ,role icon <role> <emoji or clear>\n\nAlias: ,r\nExample: ,r add Marion Community\nExample: ,r all Community\nExample: ,r create Community\nExample: ,r delete Community\nExample: ,r color Community #FF0000 #0000FF\nExample: ,r icon Community ⭐```'
         })
         .setFooter({ text: 'Jurukai Help' });
 }
@@ -75,6 +75,26 @@ function findRole(guild, query) {
     return { role: null };
 }
 
+async function resolveRole(guild, query, mention) {
+    if (mention) return { role: mention };
+
+    if (/^\d{17,20}$/.test(query)) {
+        return {
+            role: await guild.roles.fetch(query).catch(() => null)
+        };
+    }
+
+    return findRole(guild, query);
+}
+
+function validHex(value) {
+    return /^#?[0-9a-fA-F]{6}$/.test(value);
+}
+
+function formatHex(value) {
+    return value.startsWith('#') ? value.toUpperCase() : `#${value.toUpperCase()}`;
+}
+
 export default {
     name: 'role',
     aliases: ['r'],
@@ -105,7 +125,6 @@ export default {
 
         const firstArg = args[0].toLowerCase();
 
-        // Route ,role all and ,r all to roleall.
         if (firstArg === 'all') {
             const roleallCommand = [...client.commands.values()].find(
                 command => command.name?.toLowerCase() === 'roleall'
@@ -138,6 +157,240 @@ export default {
             });
         }
 
+        // Set a role's solid color or two-color gradient.
+        if (firstArg === 'color') {
+            const colorArgs = args.slice(1);
+
+            if (colorArgs.length < 2 || !validHex(colorArgs[colorArgs.length - 1])) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Use: \`,r color <role> <hex> [second hex]\``,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            const hasSecondColor =
+                colorArgs.length >= 3 &&
+                validHex(colorArgs[colorArgs.length - 2]);
+
+            const colorCount = hasSecondColor ? 2 : 1;
+            const roleQuery = colorArgs.slice(0, -colorCount).join(' ').trim();
+
+            if (!roleQuery) {
+                return message.channel.send({
+                    embeds: [
+                        response(`${WARNING} Please provide a role name or ID.`, WARNING_COLOR)
+                    ]
+                });
+            }
+
+            const primaryColor = formatHex(colorArgs[colorArgs.length - colorCount]);
+            const secondaryColor = hasSecondColor
+                ? formatHex(colorArgs[colorArgs.length - 1])
+                : null;
+
+            const result = await resolveRole(
+                guild,
+                roleQuery,
+                message.mentions.roles.first()
+            );
+
+            if (result.ambiguous) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            const role = result.role;
+
+            if (!role || role.id === guild.id || role.managed) {
+                return message.channel.send({
+                    embeds: [
+                        response(`${WARNING} I couldn't find a valid role.`, WARNING_COLOR)
+                    ]
+                });
+            }
+
+            if (role.position >= botMember.roles.highest.position) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I cannot manage that role. Move my highest role above it.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (!isOwner && role.position >= message.member.roles.highest.position) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} You cannot manage a role equal to or higher than your highest role.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (secondaryColor && !guild.features.includes('ENHANCED_ROLE_COLORS')) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Two-color gradients require the server's **Enhanced Role Styles** perk.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            try {
+                await role.setColors({
+                    primaryColor,
+                    secondaryColor,
+                    tertiaryColor: null
+                }, `Role color changed by ${message.author.tag}`);
+
+                const description = secondaryColor
+                    ? `${APPROVE} Updated ${role} to a gradient from **${primaryColor}** to **${secondaryColor}**.`
+                    : `${APPROVE} Updated ${role} to **${primaryColor}**.`;
+
+                return message.channel.send({
+                    embeds: [response(description, SUCCESS_COLOR)],
+                    allowedMentions: { parse: [] }
+                });
+            } catch (error) {
+                console.error('[JURUMI] Role color update failed:', error);
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I couldn't change that role's color. Check the server's role-style features and my role permissions.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+        }
+
+        // Set or clear a role's Unicode emoji icon.
+        if (firstArg === 'icon') {
+            const iconArgs = args.slice(1);
+
+            if (iconArgs.length < 2) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Use: \`,r icon <role> <emoji or clear>\``,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            const iconValue = iconArgs[iconArgs.length - 1];
+            const roleQuery = iconArgs.slice(0, -1).join(' ').trim();
+
+            const result = await resolveRole(
+                guild,
+                roleQuery,
+                message.mentions.roles.first()
+            );
+
+            if (result.ambiguous) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            const role = result.role;
+
+            if (!role || role.id === guild.id || role.managed) {
+                return message.channel.send({
+                    embeds: [
+                        response(`${WARNING} I couldn't find a valid role.`, WARNING_COLOR)
+                    ]
+                });
+            }
+
+            if (role.position >= botMember.roles.highest.position) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I cannot manage that role. Move my highest role above it.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (!isOwner && role.position >= message.member.roles.highest.position) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} You cannot manage a role equal to or higher than your highest role.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (!guild.features.includes('ROLE_ICONS')) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} This server does not currently have the **Role Icons** feature.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            try {
+                const clearIcon = iconValue.toLowerCase() === 'clear';
+
+                await role.edit({
+                    unicodeEmoji: clearIcon ? null : iconValue
+                }, `Role icon changed by ${message.author.tag}`);
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            clearIcon
+                                ? `${APPROVE} Removed the icon from ${role}.`
+                                : `${APPROVE} Set ${role}'s icon to ${iconValue}.`,
+                            SUCCESS_COLOR
+                        )
+                    ],
+                    allowedMentions: { parse: [] }
+                });
+            } catch (error) {
+                console.error('[JURUMI] Role icon update failed:', error);
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I couldn't set that role icon. Make sure you're using a supported Unicode emoji and the server has Role Icons enabled.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+        }
+
         // Create a role.
         if (firstArg === 'create') {
             const roleName = args.slice(1).join(' ').trim();
@@ -145,10 +398,7 @@ export default {
             if (!roleName) {
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${WARNING} Please provide a name for the new role.`,
-                            WARNING_COLOR
-                        )
+                        response(`${WARNING} Please provide a name for the new role.`, WARNING_COLOR)
                     ]
                 });
             }
@@ -156,10 +406,7 @@ export default {
             if (roleName.length > 100) {
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${WARNING} Role names cannot be longer than 100 characters.`,
-                            WARNING_COLOR
-                        )
+                        response(`${WARNING} Role names cannot be longer than 100 characters.`, WARNING_COLOR)
                     ]
                 });
             }
@@ -172,10 +419,7 @@ export default {
 
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${APPROVE} Successfully created ${newRole}.`,
-                            SUCCESS_COLOR
-                        )
+                        response(`${APPROVE} Successfully created ${newRole}.`, SUCCESS_COLOR)
                     ],
                     allowedMentions: { parse: [] }
                 });
@@ -209,34 +453,25 @@ export default {
                 });
             }
 
-            let role = roleMention;
+            const result = await resolveRole(guild, roleQuery, roleMention);
 
-            if (!role && /^\d{17,20}$/.test(roleQuery)) {
-                role = await guild.roles.fetch(roleQuery).catch(() => null);
-            } else if (!role) {
-                const result = findRole(guild, roleQuery);
-
-                if (result.ambiguous) {
-                    return message.channel.send({
-                        embeds: [
-                            response(
-                                `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
-                                WARNING_COLOR
-                            )
-                        ]
-                    });
-                }
-
-                role = result.role;
+            if (result.ambiguous) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
             }
+
+            const role = result.role;
 
             if (!role) {
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${WARNING} I couldn't find that role.`,
-                            WARNING_COLOR
-                        )
+                        response(`${WARNING} I couldn't find that role.`, WARNING_COLOR)
                     ]
                 });
             }
@@ -244,10 +479,7 @@ export default {
             if (role.id === guild.id || role.managed) {
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${WARNING} That role cannot be deleted by this command.`,
-                            DENY_COLOR
-                        )
+                        response(`${WARNING} That role cannot be deleted by this command.`, DENY_COLOR)
                     ]
                 });
             }
@@ -263,10 +495,7 @@ export default {
                 });
             }
 
-            if (
-                !isOwner &&
-                role.position >= message.member.roles.highest.position
-            ) {
+            if (!isOwner && role.position >= message.member.roles.highest.position) {
                 return message.channel.send({
                     embeds: [
                         response(
@@ -280,9 +509,7 @@ export default {
             const deletedRoleName = role.name;
 
             try {
-                await role.delete(
-                    `Role deleted by ${message.author.tag}`
-                );
+                await role.delete(`Role deleted by ${message.author.tag}`);
 
                 return message.channel.send({
                     embeds: [
@@ -376,24 +603,20 @@ export default {
                 });
             }
 
-            if (/^\d{17,20}$/.test(roleQuery)) {
-                role = await guild.roles.fetch(roleQuery).catch(() => null);
-            } else {
-                const result = findRole(guild, roleQuery);
+            const result = await resolveRole(guild, roleQuery, null);
 
-                if (result.ambiguous) {
-                    return message.channel.send({
-                        embeds: [
-                            response(
-                                `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
-                                WARNING_COLOR
-                            )
-                        ]
-                    });
-                }
-
-                role = result.role;
+            if (result.ambiguous) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
             }
+
+            role = result.role;
         }
 
         if (!role || role.id === guild.id || role.managed) {
@@ -415,10 +638,7 @@ export default {
             });
         }
 
-        if (
-            !isOwner &&
-            role.position >= message.member.roles.highest.position
-        ) {
+        if (!isOwner && role.position >= message.member.roles.highest.position) {
             return message.channel.send({
                 embeds: [
                     response(
@@ -453,33 +673,21 @@ export default {
 
         try {
             if (shouldAdd) {
-                await member.roles.add(
-                    role,
-                    `Role assigned by ${message.author.tag}`
-                );
+                await member.roles.add(role, `Role assigned by ${message.author.tag}`);
 
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${APPROVE} Successfully added ${role} to ${member}.`,
-                            SUCCESS_COLOR
-                        )
+                        response(`${APPROVE} Successfully added ${role} to ${member}.`, SUCCESS_COLOR)
                     ],
                     allowedMentions: { parse: [] }
                 });
             }
 
-            await member.roles.remove(
-                role,
-                `Role removed by ${message.author.tag}`
-            );
+            await member.roles.remove(role, `Role removed by ${message.author.tag}`);
 
             return message.channel.send({
                 embeds: [
-                    response(
-                        `${APPROVE} Successfully removed ${role} from ${member}.`,
-                        SUCCESS_COLOR
-                    )
+                    response(`${APPROVE} Successfully removed ${role} from ${member}.`, SUCCESS_COLOR)
                 ],
                 allowedMentions: { parse: [] }
             });
