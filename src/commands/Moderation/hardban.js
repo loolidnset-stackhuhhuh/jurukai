@@ -2,6 +2,8 @@
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { addHardban } from '../../database/hardban.js';
 
+const DENY_COLOR = 0xED4245;
+
 function getUserId(input) {
     if (!input) return null;
 
@@ -60,6 +62,8 @@ export default {
         const reason = args.slice(1).join(' ') || 'No reason provided.';
 
         try {
+            const targetUser = await client.users.fetch(targetId).catch(() => null);
+
             await guild.bans.create(targetId, {
                 reason: `${reason} | Hardbanned by ${message.author.tag}`
             });
@@ -71,7 +75,38 @@ export default {
                 message.author.id
             );
 
+            if (targetUser) {
+                const dmEmbed = new EmbedBuilder()
+                    .setColor(DENY_COLOR)
+                    .setTitle('Hardbanned')
+                    .setDescription(
+                        `You have been permanently banned in **${guild.name}**. Only the server owner can remove this ban.`
+                    )
+                    .setThumbnail(guild.iconURL({ size: 256 }) || null)
+                    .addFields(
+                        {
+                            name: 'Moderator',
+                            value: message.author.tag,
+                            inline: false
+                        },
+                        {
+                            name: 'Reason',
+                            value: reason,
+                            inline: false
+                        }
+                    )
+                    .setFooter({
+                        text: 'If you would like to dispute this punishment, contact a staff member.'
+                    })
+                    .setTimestamp();
+
+                await targetUser.send({
+                    embeds: [dmEmbed]
+                }).catch(() => {});
+            }
+
             return message.channel.send('👍');
+
         } catch (error) {
             console.error('[HARDBAN] Error:', error);
 
