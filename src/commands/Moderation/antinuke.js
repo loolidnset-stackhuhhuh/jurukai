@@ -42,7 +42,7 @@ function createResponse(color, description) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x7B2A83)
+        .setColor(0x282A2E)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
