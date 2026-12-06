@@ -76,7 +76,7 @@ function buildHelp(client) {
             '**Blacklist**\n' +
             '`,antinuke blacklist add @user`\n' +
             '`,antinuke blacklist remove @user`\n' +
-            '`,antinuke blacklist list`'
+            '`,antinuke blacklist list`\n' +
             '**Punishment**\n' +
             '`,antinuke punishment`\n' +
             '`,antinuke punishment strip`\n' +
