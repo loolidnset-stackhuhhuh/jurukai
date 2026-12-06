@@ -116,7 +116,7 @@ export default {
                 return message.channel.send({
                     embeds: [
                         response(
-                            `$<:deny:1562121610813513871> The **roleall** command could not be found.`,
+                            `<:deny:1562121610813513871> The **roleall** command could not be found.`,
                             DENY_COLOR
                         )
                     ]
