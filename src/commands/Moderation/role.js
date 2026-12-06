@@ -25,10 +25,10 @@ function buildHelp(client) {
             iconURL: client.user.displayAvatarURL({ size: 128 })
         })
         .setTitle('Command: role')
-        .setDescription('Add or remove a role from a server member.')
+        .setDescription('Manage server roles.')
         .addFields({
             name: ' ',
-            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role all @role\n\nAlias: ,r\nExample: ,r add Marion Community\nExample: ,r all Community```'
+            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role all @role\nSyntax: ,role create <role name>\nSyntax: ,role delete <role name or ID>\n\nAlias: ,r\nExample: ,r add Marion Community\nExample: ,r all Community\nExample: ,r create Community\nExample: ,r delete Community```'
         })
         .setFooter({ text: 'Jurukai Help' });
 }
@@ -83,9 +83,10 @@ export default {
 
     async execute(client, message, args) {
         const guild = message.guild;
+        const isOwner = message.author.id === guild.ownerId;
 
         if (
-            message.author.id !== guild.ownerId &&
+            !isOwner &&
             !message.member.permissions.has(PermissionFlagsBits.ManageRoles)
         ) {
             return message.channel.send({
@@ -102,8 +103,10 @@ export default {
             return message.channel.send({ embeds: [buildHelp(client)] });
         }
 
-        // Route ,role all and ,r all to the separate roleall command.
-        if (args[0].toLowerCase() === 'all') {
+        const firstArg = args[0].toLowerCase();
+
+        // Route ,role all and ,r all to roleall.
+        if (firstArg === 'all') {
             const roleallCommand = [...client.commands.values()].find(
                 command => command.name?.toLowerCase() === 'roleall'
             );
@@ -112,7 +115,7 @@ export default {
                 return message.channel.send({
                     embeds: [
                         response(
-                            `${WARNING} The roleall command could not be loaded. Check that roleall.js is inside src/commands/Moderation and has name: 'roleall'.`,
+                            `${WARNING} The roleall command could not be loaded.`,
                             DENY_COLOR
                         )
                     ]
@@ -122,9 +125,191 @@ export default {
             return roleallCommand.execute(client, message, args.slice(1));
         }
 
+        const botMember = guild.members.me;
+
+        if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} I need the **Manage roles** permission.`,
+                        DENY_COLOR
+                    )
+                ]
+            });
+        }
+
+        // Create a role.
+        if (firstArg === 'create') {
+            const roleName = args.slice(1).join(' ').trim();
+
+            if (!roleName) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Please provide a name for the new role.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (roleName.length > 100) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Role names cannot be longer than 100 characters.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            try {
+                const newRole = await guild.roles.create({
+                    name: roleName,
+                    reason: `Role created by ${message.author.tag}`
+                });
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${APPROVE} Successfully created ${newRole}.`,
+                            SUCCESS_COLOR
+                        )
+                    ],
+                    allowedMentions: { parse: [] }
+                });
+            } catch (error) {
+                console.error('[JURUMI] Role creation failed:', error);
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I couldn't create that role. Check my permissions and role hierarchy.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+        }
+
+        // Delete a role.
+        if (firstArg === 'delete') {
+            const roleMention = message.mentions.roles.first();
+            const roleQuery = args.slice(1).join(' ').trim();
+
+            if (!roleMention && !roleQuery) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} Please provide a role name, mention, or ID to delete.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            let role = roleMention;
+
+            if (!role && /^\d{17,20}$/.test(roleQuery)) {
+                role = await guild.roles.fetch(roleQuery).catch(() => null);
+            } else if (!role) {
+                const result = findRole(guild, roleQuery);
+
+                if (result.ambiguous) {
+                    return message.channel.send({
+                        embeds: [
+                            response(
+                                `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
+                                WARNING_COLOR
+                            )
+                        ]
+                    });
+                }
+
+                role = result.role;
+            }
+
+            if (!role) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I couldn't find that role.`,
+                            WARNING_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (role.id === guild.id || role.managed) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} That role cannot be deleted by this command.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (role.position >= botMember.roles.highest.position) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I cannot delete that role. Move my highest role above it.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            if (
+                !isOwner &&
+                role.position >= message.member.roles.highest.position
+            ) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} You cannot delete a role equal to or higher than your highest role.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            const deletedRoleName = role.name;
+
+            try {
+                await role.delete(
+                    `Role deleted by ${message.author.tag}`
+                );
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${APPROVE} Successfully deleted the role **${deletedRoleName}**.`,
+                            SUCCESS_COLOR
+                        )
+                    ]
+                });
+            } catch (error) {
+                console.error('[JURUMI] Role deletion failed:', error);
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} I couldn't delete that role. Check my permissions and role hierarchy.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+        }
+
+        // Add, remove, or toggle a role on a member.
         let action = 'toggle';
 
-        if (['add', 'remove'].includes(args[0].toLowerCase())) {
+        if (['add', 'remove'].includes(firstArg)) {
             action = args.shift().toLowerCase();
         }
 
@@ -141,7 +326,9 @@ export default {
 
             if (!userQuery) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} Please provide a member.`, WARNING_COLOR)]
+                    embeds: [
+                        response(`${WARNING} Please provide a member.`, WARNING_COLOR)
+                    ]
                 });
             }
 
@@ -181,7 +368,10 @@ export default {
             if (!roleQuery) {
                 return message.channel.send({
                     embeds: [
-                        response(`${WARNING} Please provide a role name, mention, or ID.`, WARNING_COLOR)
+                        response(
+                            `${WARNING} Please provide a role name, mention, or ID.`,
+                            WARNING_COLOR
+                        )
                     ]
                 });
             }
@@ -214,16 +404,6 @@ export default {
             });
         }
 
-        const botMember = guild.members.me;
-
-        if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-            return message.channel.send({
-                embeds: [
-                    response(`${WARNING} I need the **Manage roles** permission.`, DENY_COLOR)
-                ]
-            });
-        }
-
         if (role.position >= botMember.roles.highest.position) {
             return message.channel.send({
                 embeds: [
@@ -236,7 +416,7 @@ export default {
         }
 
         if (
-            message.author.id !== guild.ownerId &&
+            !isOwner &&
             role.position >= message.member.roles.highest.position
         ) {
             return message.channel.send({
@@ -253,14 +433,18 @@ export default {
 
         if (action === 'add' && hasRole) {
             return message.channel.send({
-                embeds: [response(`${WARNING} ${member} already has ${role}.`, WARNING_COLOR)],
+                embeds: [
+                    response(`${WARNING} ${member} already has ${role}.`, WARNING_COLOR)
+                ],
                 allowedMentions: { parse: [] }
             });
         }
 
         if (action === 'remove' && !hasRole) {
             return message.channel.send({
-                embeds: [response(`${WARNING} ${member} doesn't have ${role}.`, WARNING_COLOR)],
+                embeds: [
+                    response(`${WARNING} ${member} doesn't have ${role}.`, WARNING_COLOR)
+                ],
                 allowedMentions: { parse: [] }
             });
         }
@@ -269,7 +453,10 @@ export default {
 
         try {
             if (shouldAdd) {
-                await member.roles.add(role, `Role assigned by ${message.author.tag}`);
+                await member.roles.add(
+                    role,
+                    `Role assigned by ${message.author.tag}`
+                );
 
                 return message.channel.send({
                     embeds: [
@@ -282,7 +469,10 @@ export default {
                 });
             }
 
-            await member.roles.remove(role, `Role removed by ${message.author.tag}`);
+            await member.roles.remove(
+                role,
+                `Role removed by ${message.author.tag}`
+            );
 
             return message.channel.send({
                 embeds: [
