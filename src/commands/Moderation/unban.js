@@ -59,10 +59,14 @@ export default {
             );
 
             if (hardbanned && message.author.id !== guild.ownerId) {
-                return message.reply(
-                    'Only the server owner can unban a hardbanned user.'
-                );
-            }
+    const embed = new EmbedBuilder()
+        .setColor(0x282A2E)
+        .setDescription(
+            '<:warning:1562130172004540439> only the **server owner** can unban this user.'
+        );
+
+    return message.channel.send({ embeds: [embed] });
+}
 
             await guild.bans.remove(
                 targetId,
