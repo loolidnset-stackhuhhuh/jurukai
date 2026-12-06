@@ -5,6 +5,8 @@ import {
     removeHardban
 } from '../../database/hardban.js';
 
+const APPROVE_COLOR = 0x57F287;
+
 function getUserId(input) {
     if (!input) return null;
 
@@ -59,14 +61,17 @@ export default {
             );
 
             if (hardbanned && message.author.id !== guild.ownerId) {
-    const embed = new EmbedBuilder()
-        .setColor(0xF9E838)
-        .setDescription(
-            '<:warning:1562130172004540439> only the **server owner** can unban this user.'
-        );
+                const embed = new EmbedBuilder()
+                    .setColor(0xF9E838)
+                    .setDescription(
+                        '<:warning:1562130172004540439> only the **server owner** can unban this user.'
+                    );
 
-    return message.channel.send({ embeds: [embed] });
-}
+                return message.channel.send({ embeds: [embed] });
+            }
+
+            const targetUser = await client.users.fetch(targetId).catch(() => null);
+            const reason = args.slice(1).join(' ') || 'No reason provided';
 
             await guild.bans.remove(
                 targetId,
@@ -77,7 +82,35 @@ export default {
                 await removeHardban(guild.id, targetId);
             }
 
+            if (targetUser) {
+                const dmEmbed = new EmbedBuilder()
+                    .setColor(APPROVE_COLOR)
+                    .setTitle('Unbanned')
+                    .setDescription(
+                        `You have been unbanned in **${guild.name}**.`
+                    )
+                    .setThumbnail(guild.iconURL({ size: 256 }) || null)
+                    .addFields(
+                        {
+                            name: 'Moderator',
+                            value: message.author.tag,
+                            inline: false
+                        },
+                        {
+                            name: 'Reason',
+                            value: reason,
+                            inline: false
+                        }
+                    )
+                    .setTimestamp();
+
+                await targetUser.send({
+                    embeds: [dmEmbed]
+                }).catch(() => {});
+            }
+
             return message.channel.send('👍');
+
         } catch (error) {
             console.error('[UNBAN] Error:', error);
 
