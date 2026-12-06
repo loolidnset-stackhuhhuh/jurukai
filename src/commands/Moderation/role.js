@@ -1,3 +1,4 @@
+
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
 const APPROVE = '<:approve:1562121487165558947>';
@@ -9,9 +10,7 @@ const DENY_COLOR = 0xED4245;
 const HELP_COLOR = 0x282A2E;
 
 function response(description, color) {
-    return new EmbedBuilder()
-        .setColor(color)
-        .setDescription(description);
+    return new EmbedBuilder().setColor(color).setDescription(description);
 }
 
 function normalize(value) {
@@ -29,8 +28,7 @@ function buildHelp(client) {
         .setDescription('Add or remove a role from a server member.')
         .addFields({
             name: ' ',
-            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role USER_ID ROLE_ID\n\nAlias: ,r\nExample: ,r add Marion Community```',
-            inline: false
+            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,role all @role\n\nAlias: ,r\nExample: ,r add Marion Community\nExample: ,r all Community```'
         })
         .setFooter({ text: 'Jurukai Help' });
 }
@@ -101,9 +99,27 @@ export default {
         }
 
         if (!args.length) {
-            return message.channel.send({
-                embeds: [buildHelp(client)]
-            });
+            return message.channel.send({ embeds: [buildHelp(client)] });
+        }
+
+        // Route ,role all and ,r all to the separate roleall command.
+        if (args[0].toLowerCase() === 'all') {
+            const roleallCommand = [...client.commands.values()].find(
+                command => command.name?.toLowerCase() === 'roleall'
+            );
+
+            if (!roleallCommand) {
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${WARNING} The roleall command could not be loaded. Check that roleall.js is inside src/commands/Moderation and has name: 'roleall'.`,
+                            DENY_COLOR
+                        )
+                    ]
+                });
+            }
+
+            return roleallCommand.execute(client, message, args.slice(1));
         }
 
         let action = 'toggle';
@@ -125,9 +141,7 @@ export default {
 
             if (!userQuery) {
                 return message.channel.send({
-                    embeds: [
-                        response(`${WARNING} Please provide a member.`, WARNING_COLOR)
-                    ]
+                    embeds: [response(`${WARNING} Please provide a member.`, WARNING_COLOR)]
                 });
             }
 
@@ -239,18 +253,14 @@ export default {
 
         if (action === 'add' && hasRole) {
             return message.channel.send({
-                embeds: [
-                    response(`${WARNING} ${member} already has ${role}.`, WARNING_COLOR)
-                ],
+                embeds: [response(`${WARNING} ${member} already has ${role}.`, WARNING_COLOR)],
                 allowedMentions: { parse: [] }
             });
         }
 
         if (action === 'remove' && !hasRole) {
             return message.channel.send({
-                embeds: [
-                    response(`${WARNING} ${member} doesn't have ${role}.`, WARNING_COLOR)
-                ],
+                embeds: [response(`${WARNING} ${member} doesn't have ${role}.`, WARNING_COLOR)],
                 allowedMentions: { parse: [] }
             });
         }
