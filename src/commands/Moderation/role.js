@@ -107,8 +107,6 @@ export default {
             });
         }
 
-        await guild.members.fetch();
-
         const mentionedMember = message.mentions.members.first();
         const mentionedRole = message.mentions.roles.first();
 
