@@ -28,10 +28,10 @@ function buildHelp(client) {
             iconURL: client.user.displayAvatarURL({ size: 128 })
         })
         .setTitle('Command: autorole')
-        .setDescription('Automatically give a role to members when they join.')
+        .setDescription('Automatically give roles to members when they join.')
         .addFields({
             name: ' ',
-            value: '```Syntax: ,autorole add @role\nSyntax: ,autorole remove\nSyntax: ,autorole list\n\nExample: ,autorole add @Member```',
+            value: '```Syntax: ,autorole add @role\nSyntax: ,autorole remove @role\nSyntax: ,autorole remove\nSyntax: ,autorole list\n\nExample: ,autorole add @Member```',
             inline: false
         })
         .setFooter({ text: 'Jurukai Help' });
@@ -78,34 +78,19 @@ export default {
 
             if (!role) {
                 return message.channel.send({
-                    embeds: [
-                        response(
-                            `${WARNING} Please mention a valid role.`,
-                            WARNING_COLOR
-                        )
-                    ]
+                    embeds: [response(`${WARNING} Please mention a valid role.`, WARNING_COLOR)]
                 });
             }
 
             if (role.id === guild.id || role.managed) {
                 return message.channel.send({
-                    embeds: [
-                        response(
-                            `${WARNING} That role cannot be used as an autorole.`,
-                            WARNING_COLOR
-                        )
-                    ]
+                    embeds: [response(`${WARNING} That role cannot be used as an autorole.`, WARNING_COLOR)]
                 });
             }
 
             if (role.position >= guild.members.me.roles.highest.position) {
                 return message.channel.send({
-                    embeds: [
-                        response(
-                            `${WARNING} I cannot assign that role. Move my role above it.`,
-                            DENY_COLOR
-                        )
-                    ]
+                    embeds: [response(`${WARNING} I cannot assign that role. Move my role above it.`, DENY_COLOR)]
                 });
             }
 
@@ -114,12 +99,15 @@ export default {
                 role.position >= message.member.roles.highest.position
             ) {
                 return message.channel.send({
-                    embeds: [
-                        response(
-                            `${WARNING} You cannot configure a role equal to or higher than your highest role.`,
-                            DENY_COLOR
-                        )
-                    ]
+                    embeds: [response(`${WARNING} You cannot configure a role equal to or higher than your highest role.`, DENY_COLOR)]
+                });
+            }
+
+            const currentRoles = await getAutoRole(guild.id);
+
+            if (currentRoles.includes(role.id)) {
+                return message.channel.send({
+                    embeds: [response(`${WARNING} ${role} is already an autorole.`, WARNING_COLOR)]
                 });
             }
 
@@ -137,16 +125,40 @@ export default {
         }
 
         if (action === 'remove') {
-            const currentRoleId = await getAutoRole(guild.id);
+            const role =
+                message.mentions.roles.first() ||
+                (args[1]
+                    ? await guild.roles.fetch(
+                        args[1].replace(/[<@&>]/g, '')
+                    ).catch(() => null)
+                    : null);
 
-            if (!currentRoleId) {
+            if (role) {
+                const currentRoles = await getAutoRole(guild.id);
+
+                if (!currentRoles.includes(role.id)) {
+                    return message.channel.send({
+                        embeds: [response(`${WARNING} ${role} is not an autorole.`, WARNING_COLOR)]
+                    });
+                }
+
+                await removeAutoRole(guild.id, role.id);
+
                 return message.channel.send({
                     embeds: [
                         response(
-                            `${WARNING} No autorole is currently configured.`,
-                            WARNING_COLOR
+                            `${APPROVE} Autorole <@&${role.id}> has been **removed**.`,
+                            SUCCESS_COLOR
                         )
                     ]
+                });
+            }
+
+            const currentRoles = await getAutoRole(guild.id);
+
+            if (!currentRoles.length) {
+                return message.channel.send({
+                    embeds: [response(`${WARNING} No autoroles are currently configured.`, WARNING_COLOR)]
                 });
             }
 
@@ -155,7 +167,7 @@ export default {
             return message.channel.send({
                 embeds: [
                     response(
-                        `${APPROVE} Autorole has been **removed**.`,
+                        `${APPROVE} All autoroles have been **removed**.`,
                         SUCCESS_COLOR
                     )
                 ]
@@ -163,40 +175,36 @@ export default {
         }
 
         if (action === 'list') {
-            const roleId = await getAutoRole(guild.id);
+            const roleIds = await getAutoRole(guild.id);
 
-            if (!roleId) {
+            if (!roleIds.length) {
                 return message.channel.send({
-                    embeds: [
-                        response(
-                            `${WARNING} No autorole is currently configured.`,
-                            WARNING_COLOR
-                        )
-                    ]
+                    embeds: [response(`${WARNING} No autoroles are currently configured.`, WARNING_COLOR)]
                 });
             }
 
-            const role = await guild.roles.fetch(roleId).catch(() => null);
+            const roles = [];
 
-            if (!role) {
+            for (const roleId of roleIds) {
+                const role = await guild.roles.fetch(roleId).catch(() => null);
+
+                if (role) roles.push(role);
+            }
+
+            if (!roles.length) {
                 return message.channel.send({
-                    embeds: [
-                        response(
-                            `${WARNING} The configured autorole no longer exists. Use \`,autorole remove\` to clear it.`,
-                            WARNING_COLOR
-                        )
-                    ]
+                    embeds: [response(`${WARNING} None of the configured autoroles exist anymore. Use \`,autorole remove\` to clear them.`, WARNING_COLOR)]
                 });
             }
 
             return message.channel.send({
                 embeds: [
                     response(
-                        `**Current autorole:** <@&${role.id}>`,
+                        `**Current autoroles:**\n${roles.map(role => `• ${role}`).join('\n')}`,
                         SUCCESS_COLOR
                     )
                 ],
-                allowedMentions: { roles: [role.id] }
+                allowedMentions: { parse: [] }
             });
         }
 
