@@ -1,0 +1,169 @@
+
+import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+
+const APPROVE = '<:approve:1562121487165558947>';
+const WARNING = '<:warning:1562130172004540439>';
+
+const SUCCESS_COLOR = 0x57F287;
+const WARNING_COLOR = 0xFEE75C;
+const DENY_COLOR = 0xED4245;
+const HELP_COLOR = 0x282A2E;
+
+function response(description, color) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
+
+function buildHelp(client) {
+    return new EmbedBuilder()
+        .setColor(HELP_COLOR)
+        .setAuthor({
+            name: 'Jurukai Help',
+            iconURL: client.user.displayAvatarURL({ size: 128 })
+        })
+        .setTitle('Command: role')
+        .setDescription('Give a role to a server member.')
+        .addFields({
+            name: ' ',
+            value: '```Syntax: ,role @user @role\nSyntax: ,role USER_ID ROLE_ID\n\nAlias: ,r\nExample: ,r @Member @Verified```',
+            inline: false
+        })
+        .setFooter({ text: 'Jurukai Help' });
+}
+
+export default {
+    name: 'role',
+    aliases: ['r'],
+    cooldown: 3,
+    handlesPermissions: true,
+
+    async execute(client, message, args) {
+        const guild = message.guild;
+
+        if (
+            message.author.id !== guild.ownerId &&
+            !message.member.permissions.has(PermissionFlagsBits.ManageRoles)
+        ) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} <@${message.author.id}>: You're **missing** the permission: **Manage roles**`,
+                        WARNING_COLOR
+                    )
+                ]
+            });
+        }
+
+        if (!args.length) {
+            return message.channel.send({
+                embeds: [buildHelp(client)]
+            });
+        }
+
+        const userId =
+            message.mentions.members.first()?.id ||
+            args[0]?.replace(/[<@!>]/g, '');
+
+        const roleId =
+            message.mentions.roles.first()?.id ||
+            args[1]?.replace(/[<@&>]/g, '');
+
+        if (!userId || !roleId) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} Please provide a valid **user** and **role**.`,
+                        WARNING_COLOR
+                    )
+                ]
+            });
+        }
+
+        const member = await guild.members.fetch(userId).catch(() => null);
+        const role = await guild.roles.fetch(roleId).catch(() => null);
+
+        if (!member) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} I couldn't find that server member.`,
+                        WARNING_COLOR
+                    )
+                ]
+            });
+        }
+
+        if (!role || role.id === guild.id || role.managed) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} I couldn't find a valid assignable role.`,
+                        WARNING_COLOR
+                    )
+                ]
+            });
+        }
+
+        const botMember = guild.members.me;
+
+        if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} I need the **Manage roles** permission.`,
+                        DENY_COLOR
+                    )
+                ]
+            });
+        }
+
+        if (role.position >= botMember.roles.highest.position) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} I cannot assign that role. Move my highest role above it.`,
+                        DENY_COLOR
+                    )
+                ]
+            });
+        }
+
+        if (
+            message.author.id !== guild.ownerId &&
+            role.position >= message.member.roles.highest.position
+        ) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} You cannot assign a role equal to or higher than your highest role.`,
+                        DENY_COLOR
+                    )
+                ]
+            });
+        }
+
+        if (member.roles.cache.has(role.id)) {
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} ${member} already has ${role}.`,
+                        WARNING_COLOR
+                    )
+                ]
+            });
+        }
+
+        await member.roles.add(role, `Role assigned by ${message.author.tag}`);
+
+        return message.channel.send({
+            embeds: [
+                response(
+                    `${APPROVE} Successfully added ${role} to ${member}.`,
+                    SUCCESS_COLOR
+                )
+            ],
+            allowedMentions: { parse: [] }
+        });
+    }
+};
