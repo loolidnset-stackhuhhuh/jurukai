@@ -1,4 +1,3 @@
-
 import { Events } from 'discord.js';
 import { getAutoRole } from '../database/autorole.js';
 
@@ -7,24 +6,26 @@ export default {
 
     async execute(member) {
         try {
-            const roleId = await getAutoRole(member.guild.id);
+            const roleIds = await getAutoRole(member.guild.id);
 
-            if (!roleId) return;
+            if (!roleIds.length) return;
 
-            const role = await member.guild.roles.fetch(roleId);
+            for (const roleId of roleIds) {
+                const role = await member.guild.roles.fetch(roleId).catch(() => null);
 
-            if (!role || !role.editable) {
-                console.warn(
-                    `[JURUMI] Autorole could not be assigned in ${member.guild.name}.`
+                if (!role || !role.editable) {
+                    console.warn(
+                        `[JURUMI] Autorole ${roleId} could not be assigned in ${member.guild.name}.`
+                    );
+                    continue;
+                }
+
+                await member.roles.add(roleId, 'Automatic join role');
+
+                console.log(
+                    `[JURUMI] Assigned autorole ${role.name} to ${member.user.tag}.`
                 );
-                return;
             }
-
-            await member.roles.add(roleId, 'Automatic join role');
-
-            console.log(
-                `[JURUMI] Assigned autorole ${role.name} to ${member.user.tag}.`
-            );
         } catch (error) {
             console.error('[JURUMI] Autorole assignment failed:', error);
         }
