@@ -39,7 +39,7 @@ export default {
 
             if (!permission.allowed) {
                 return message.reply({
-                    content: permission.reason,
+                    content: permission.message,
                     allowedMentions: {
                         repliedUser: false
                     }
