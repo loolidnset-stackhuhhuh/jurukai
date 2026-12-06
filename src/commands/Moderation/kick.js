@@ -94,14 +94,7 @@ export default {
                 `${reason} | Kicked by ${message.author.tag}`
             );
 
-            return message.channel.send({
-                content:
-                    '<:approve:1562121487165558947> Successfully kicked **' +
-                    target.user.tag +
-                    '**.\n**Reason:** ' +
-                    reason,
-                allowedMentions: { parse: [] }
-            });
+            return message.channel.send('👍');
         } catch (error) {
             console.error('[JURUKAI KICK] Error:', error);
 
