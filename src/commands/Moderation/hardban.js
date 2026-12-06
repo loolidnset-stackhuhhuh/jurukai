@@ -1,53 +1,60 @@
 
-import { getDatabase } from './connection.js';
+import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { addHardban } from '../../database/hardban.js';
 
-export async function initializeHardbanDatabase() {
-    const db = getDatabase();
+export default {
+    name: 'hardban',
+    description: 'Hardban a user so only the server owner can unban them.',
+    usage: ',hardban @user [reason]',
+    requiredPermission: PermissionFlagsBits.BanMembers,
 
-    await db.query(`
-        CREATE TABLE IF NOT EXISTS hardbans (
-            guild_id VARCHAR(20) NOT NULL,
-            user_id VARCHAR(20) NOT NULL,
-            reason TEXT,
-            banned_by VARCHAR(20),
-            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (guild_id, user_id)
-        );
-    `);
+    async execute(message, args) {
+        const targetId = args[0]?.replace(/[<@!>]/g, '');
 
-    console.log('[JURUKAI] Hardban database initialized.');
-}
+        if (!targetId || !/^\d{17,20}$/.test(targetId)) {
+            const embed = new EmbedBuilder()
+                .setColor(0x282A2E)
+                .setAuthor({
+                    name: 'Jurukai Help',
+                    iconURL: message.client.user.displayAvatarURL()
+                })
+                .setTitle('Command: hardban')
+                .setDescription('Hardban a user so only the server owner can unban them.')
+                .addFields({
+                    name: 'Syntax',
+                    value: '```Syntax: ,hardban @user [reason]\nExample: ,hardban @user Raiding```'
+                })
+                .setFooter({ text: 'Jurukai Help' });
 
-export async function addHardban(guildId, userId, reason, bannedBy) {
-    const db = getDatabase();
+            return message.reply({ embeds: [embed] });
+        }
 
-    await db.query(`
-        INSERT INTO hardbans (guild_id, user_id, reason, banned_by)
-        VALUES ($1, $2, $3, $4)
-        ON CONFLICT (guild_id, user_id)
-        DO UPDATE SET
-            reason = EXCLUDED.reason,
-            banned_by = EXCLUDED.banned_by,
-            created_at = CURRENT_TIMESTAMP
-    `, [guildId, userId, reason, bannedBy]);
-}
+        if (targetId === message.author.id) {
+            return message.reply('You cannot hardban yourself.');
+        }
 
-export async function isHardbanned(guildId, userId) {
-    const db = getDatabase();
+        if (targetId === message.guild.ownerId) {
+            return message.reply('You cannot hardban the server owner.');
+        }
 
-    const result = await db.query(
-        'SELECT 1 FROM hardbans WHERE guild_id = $1 AND user_id = $2',
-        [guildId, userId]
-    );
+        const reason = args.slice(1).join(' ') || 'No reason provided.';
 
-    return result.rowCount > 0;
-}
+        try {
+            await message.guild.members.ban(targetId, {
+                reason: `${reason} | Hardbanned by ${message.author.tag}`
+            });
 
-export async function removeHardban(guildId, userId) {
-    const db = getDatabase();
+            await addHardban(
+                message.guild.id,
+                targetId,
+                reason,
+                message.author.id
+            );
 
-    await db.query(
-        'DELETE FROM hardbans WHERE guild_id = $1 AND user_id = $2',
-        [guildId, userId]
-    );
-}
+            return message.channel.send('👍');
+        } catch (error) {
+            console.error('[HARDBAN] Error:', error);
+            return message.reply('I could not hardban that user. Check my permissions and role position.');
+        }
+    }
+};
