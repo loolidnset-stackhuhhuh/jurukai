@@ -1,5 +1,5 @@
 
-import { PermissionFlagsBits } from 'discord.js';
+import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
 function getUserId(input) {
     if (!input) return null;
@@ -8,6 +8,25 @@ function getUserId(input) {
     if (mention) return mention[1];
 
     return /^\d{17,20}$/.test(input) ? input : null;
+}
+
+function buildHelp(client) {
+    return new EmbedBuilder()
+        .setColor(0x282A2E)
+        .setAuthor({
+            name: 'Jurukai Help',
+            iconURL: client.user.displayAvatarURL({ size: 128 })
+        })
+        .setTitle('Command: kick')
+        .setDescription('Kick a member from the server.')
+        .addFields({
+            name: ' ',
+            value: '```Syntax: ,kick @user [reason]\nExample: ,kick @user Spamming```',
+            inline: false
+        })
+        .setFooter({
+            text: 'Jurukai Help'
+        });
 }
 
 export default {
@@ -19,11 +38,17 @@ export default {
     async execute(client, message, args) {
         const guild = message.guild;
 
+        if (!args[0]) {
+            return message.channel.send({
+                embeds: [buildHelp(client)]
+            });
+        }
+
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
             return message.reply(
-                ' <:warning:1562130172004540439> Usage: `,kick @user [reason]`'
+                '<:warning:1562130172004540439> Usage: `,kick @user [reason]`'
             );
         }
 
