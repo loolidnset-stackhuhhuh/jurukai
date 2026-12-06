@@ -1,179 +1,46 @@
 
-import {
-    EmbedBuilder,
-    PermissionsBitField
-} from 'discord.js';
-
-const COLORS = {
-    success: 0x57F287,
-    warning: 0xFEE75C,
-    deny: 0xED4245
-};
-
 export default {
     name: 'untime',
     aliases: ['uto'],
-    description: 'Removes a member timeout.',
+    description: 'Remove a member timeout.',
     usage: ',untime @user',
     handlesPermissions: true,
 
     async execute(client, message, args) {
-        const guild = message.guild;
-        if (!guild) return;
-
-        const isOwner = message.author.id === guild.ownerId;
-
-        if (
-            !isOwner &&
-            !message.member.permissions.has(
-                PermissionsBitField.Flags.ModerateMembers
-            )
-        ) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            `<:warning:1562130172004540439> @${message.author.username}: You're **missing** the permission: \`ModerateMembers\``
-                        )
-                ]
-            });
-        }
-
-        const targetId =
-            message.mentions.users.first()?.id ||
-            args[0]?.replace(/[<@!>]/g, '');
-
-        if (!targetId || !/^\d{17,20}$/.test(targetId)) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.warning)
-                        .setDescription(
-                            '<:warning:1562130172004540439> Please mention a member or provide their user ID.'
-                        )
-                ]
-            });
-        }
-
-        let target;
-
         try {
-            target = await guild.members.fetch(targetId);
-        } catch {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> I couldn’t find that server member.'
-                        )
-                ]
-            });
-        }
+            if (!message.guild || !message.member) return;
 
-        if (
-            target.id === guild.ownerId ||
-            target.id === client.user.id ||
-            target.id === message.author.id
-        ) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> You cannot remove the timeout from that member.'
-                        )
-                ]
-            });
-        }
+            const hasPermission =
+                message.member.id === message.guild.ownerId ||
+                message.member.permissions.has('ModerateMembers');
 
-        const botMember = guild.members.me;
+            if (!hasPermission) return;
 
-        if (!botMember.permissions.has(
-            PermissionsBitField.Flags.ModerateMembers
-        )) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> I need the **Moderate Members** permission to do this.'
-                        )
-                ]
-            });
-        }
+            const target =
+                message.mentions.members.first() ||
+                (args[0] ? await message.guild.members.fetch(args[0]).catch(() => null) : null);
 
-        if (
-            target.roles.highest.position >=
-            botMember.roles.highest.position
-        ) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> I cannot moderate someone whose highest role is equal to or higher than mine.'
-                        )
-                ]
-            });
-        }
+            if (!target) return;
+            if (target.id === message.author.id) return;
+            if (target.id === message.guild.ownerId) return;
+            if (target.id === client.user.id) return;
 
-        if (
-            !isOwner &&
-            target.roles.highest.position >=
-            message.member.roles.highest.position
-        ) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> You cannot moderate someone whose highest role is equal to or higher than yours.'
-                        )
-                ]
-            });
-        }
+            const botMember = message.guild.members.me;
+            if (!botMember) return;
 
-        if (!target.communicationDisabledUntilTimestamp) {
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.warning)
-                        .setDescription(
-                            `<:warning:1562130172004540439> ${target} is not currently timed out.`
-                        )
-                ]
-            });
-        }
+            if (!botMember.permissions.has('ModerateMembers')) return;
+            if (target.roles.highest.position >= botMember.roles.highest.position) return;
 
-        try {
-            await target.timeout(
-                null,
-                `Timeout removed by ${message.author.tag}`
-            );
+            if (
+                message.member.id !== message.guild.ownerId &&
+                target.roles.highest.position >= message.member.roles.highest.position
+            ) return;
 
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.success)
-                        .setDescription(
-                            `<:approve:1562121487165558947> ${target}'s timeout has been **removed**.`
-                        )
-                ]
-            });
+            if (!target.isCommunicationDisabled()) return;
+
+            await target.timeout(null, 'Timeout removed');
         } catch (error) {
-            console.error('[UNTIME] Command error:', error);
-
-            return message.reply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> I couldn’t remove that member’s timeout. Check my permissions and role hierarchy.'
-                        )
-                ]
-            });
+            console.error('[UNTIME] Command failed:', error);
         }
     }
 };
