@@ -1,6 +1,8 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
+const DENY_COLOR = 0xED4245;
+
 function getUserId(input) {
     if (!input) return null;
 
@@ -108,6 +110,22 @@ export default {
         const reason = args.slice(1).join(' ') || 'No reason provided';
 
         try {
+            const dmEmbed = new EmbedBuilder()
+                .setColor(DENY_COLOR)
+                .setTitle('Softbanned')
+                .setDescription(`You have been softbanned from **${guild.name}**. Your recent messages were deleted.`)
+                .setThumbnail(guild.iconURL({ size: 256 }) || null)
+                .addFields(
+                    { name: 'Moderator', value: message.author.tag, inline: false },
+                    { name: 'Reason', value: reason, inline: false }
+                )
+                .setFooter({
+                    text: 'If you would like to dispute this punishment, contact a staff member.'
+                })
+                .setTimestamp();
+
+            await target.user.send({ embeds: [dmEmbed] }).catch(() => {});
+
             await guild.members.ban(target, {
                 deleteMessageSeconds: 604800,
                 reason: `${reason} | Softbanned by ${message.author.tag}`
