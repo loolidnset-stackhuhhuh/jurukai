@@ -108,13 +108,15 @@ export default {
         }
 
         if (args[0].toLowerCase() === 'all') {
-            const roleallCommand = client.commands.get('roleall');
+            const roleallCommand = [...client.commands.values()].find(
+    command => command.name?.toLowerCase() === 'roleall'
+);
 
             if (!roleallCommand) {
                 return message.channel.send({
                     embeds: [
                         response(
-                            `${WARNING} The **roleall** command could not be found.`,
+                            `$<:deny:1562121610813513871> The **roleall** command could not be found.`,
                             DENY_COLOR
                         )
                     ]
