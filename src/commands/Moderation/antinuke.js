@@ -77,6 +77,12 @@ function buildHelp(client) {
             '`,antinuke blacklist add @user`\n' +
             '`,antinuke blacklist remove @user`\n' +
             '`,antinuke blacklist list`'
+            '**Punishment**\n' +
+            '`,antinuke punishment`\n' +
+            '`,antinuke punishment strip`\n' +
+            '`,antinuke punishment kick`\n' +
+            '`,antinuke punishment ban`\n' +
+            '`,antinuke punishment timeout`\n\n'
         )
         .setFooter({ text: 'Jurukai Help' });
 }
