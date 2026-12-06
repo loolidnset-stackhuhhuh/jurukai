@@ -14,6 +14,7 @@ import { initializeDatabase } from './database/connection.js';
 import { initializeAntiNukeDatabase } from './database/antinuke.js';
 import { initializeHardbanDatabase } from './database/hardban.js';
 import { initializeTempBanDatabase } from './database/tempban.js';
+import { initializeAutoRoleDatabase } from './database/autorole.js';
 
 const token = process.env.DISCORD_TOKEN;
 
@@ -58,6 +59,7 @@ async function startBot() {
         await initializeAntiNukeDatabase();
         await initializeHardbanDatabase();
         await initializeTempBanDatabase();
+        await initializeAutoRoleDatabase();
 
         await loadCommands(client);
         await loadEvents(client);
