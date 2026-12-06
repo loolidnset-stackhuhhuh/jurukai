@@ -67,45 +67,6 @@ function buildHelp(client) {
             text: 'Jurukai Help'
         });
 }
-        .setTitle('Command: antinuke')
-        .setDescription(
-            'Browse every antinuke command and configuration surface.\n\n' +
-            '```\n' +
-            'Syntax: ,antinuke\n' +
-            'Example: ,antinuke\n' +
-            '```\n\n' +
-            '**Protection**\n' +
-            '`,antinuke enable`\n' +
-            '`,antinuke disable`\n' +
-            '`,antinuke protection list`\n' +
-            '`,antinuke protection <name> on/off`\n\n' +
-            '**Thresholds**\n' +
-            '`,antinuke threshold list`\n' +
-            '`,antinuke threshold <name> <amount> <seconds>`\n\n' +
-            '**Logs**\n' +
-            '`,antinuke log #channel`\n' +
-            '`,antinuke log disable`\n\n' +
-            '**Admins**\n' +
-            '`,antinuke admin add @user`\n' +
-            '`,antinuke admin remove @user`\n' +
-            '`,antinuke admin list`\n\n' +
-            '**Whitelist**\n' +
-            '`,antinuke whitelist add @user`\n' +
-            '`,antinuke whitelist remove @user`\n' +
-            '`,antinuke whitelist list`\n\n' +
-            '**Blacklist**\n' +
-            '`,antinuke blacklist add @user`\n' +
-            '`,antinuke blacklist remove @user`\n' +
-            '`,antinuke blacklist list`\n' +
-            '**Punishment**\n' +
-            '`,antinuke punishment`\n' +
-            '`,antinuke punishment strip`\n' +
-            '`,antinuke punishment kick`\n' +
-            '`,antinuke punishment ban`\n' +
-            '`,antinuke punishment timeout`\n\n'
-        )
-        .setFooter({ text: 'Jurukai Help' });
-}
 
 function getRoleMention(guild, roleIds) {
     if (!roleIds.length) return '**Anti-Nuke staff**';
