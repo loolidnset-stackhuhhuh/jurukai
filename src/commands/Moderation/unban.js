@@ -60,7 +60,7 @@ export default {
 
             if (hardbanned && message.author.id !== guild.ownerId) {
     const embed = new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(0xF9E838)
         .setDescription(
             '<:warning:1562130172004540439> only the **server owner** can unban this user.'
         );
