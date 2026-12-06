@@ -1,5 +1,5 @@
 
-import { Events, AuditLogEvent, PermissionFlagsBits } from 'discord.js';
+import { Events, AuditLogEvent } from 'discord.js';
 import {
     isHardbanned,
     removeHardban
@@ -15,14 +15,8 @@ export default {
         const userId = ban.user.id;
 
         try {
-            const hardbanned = await isHardbanned(
-                guild.id,
-                userId
-            );
+            if (!await isHardbanned(guild.id, userId)) return;
 
-            if (!hardbanned) return;
-
-            // Give Discord time to update its audit log.
             await wait(1500);
 
             const auditLogs = await guild.fetchAuditLogs({
@@ -35,19 +29,23 @@ export default {
                 Date.now() - entry.createdTimestamp < 15000
             );
 
-            // Only the server owner may remove a hardban.
-            if (entry?.executor?.id === guild.ownerId) {
+            const executorId = entry?.executor?.id;
+
+            // Allow the server owner or Jurukai's owner-authorized command.
+            if (
+                executorId === guild.ownerId ||
+                executorId === client.user.id
+            ) {
                 await removeHardban(guild.id, userId);
 
                 console.log(
-                    `[HARDBAN] Owner unbanned ${userId} in ${guild.id}.`
+                    `[HARDBAN] Authorized unban: ${userId} in ${guild.id}.`
                 );
 
                 return;
             }
 
-            // Reapply the hardban if the actor isn't the owner
-            // or Discord's audit log cannot identify the actor.
+            // Re-ban unauthorized manual unbans.
             await guild.bans.create(userId, {
                 reason: 'Unauthorized hardban removal attempt.'
             });
