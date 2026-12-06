@@ -3,6 +3,7 @@ import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { addTempBan } from '../../database/tempban.js';
 
 const WARNING = '<:warning:1562130172004540439>';
+const DENY_COLOR = 0xED4245;
 
 function getUserId(input) {
     if (!input) return null;
@@ -27,9 +28,11 @@ function parseDuration(input) {
 
     const duration = amount * units[match[2].toLowerCase()];
 
-    if (!Number.isSafeInteger(duration) ||
+    if (
+        !Number.isSafeInteger(duration) ||
         duration < 60000 ||
-        duration > 365 * 86400000) return null;
+        duration > 365 * 86400000
+    ) return null;
 
     return duration;
 }
@@ -68,7 +71,9 @@ export default {
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
-            return message.reply(`${WARNING} Usage: \`,tempban @user <duration> [reason]\``);
+            return message.reply(
+                `${WARNING} Usage: \`,tempban @user <duration> [reason]\``
+            );
         }
 
         const duration = parseDuration(args[1]);
@@ -130,6 +135,49 @@ export default {
                 return message.reply(
                     `${WARNING} The temporary ban could not be saved. The ban was reverted.`
                 );
+            }
+
+            // Send the DM notification without interrupting the tempban.
+            try {
+                const user = target?.user || await client.users.fetch(targetId);
+
+                const dmEmbed = new EmbedBuilder()
+                    .setColor(DENY_COLOR)
+                    .setTitle('Temporarily Banned')
+                    .setDescription(
+                        `You have been temporarily banned from **${guild.name}**.`
+                    )
+                    .setThumbnail(guild.iconURL({ size: 256 }) || null)
+                    .addFields(
+                        {
+                            name: 'Moderator',
+                            value: message.author.tag,
+                            inline: false
+                        },
+                        {
+                            name: 'Duration',
+                            value: args[1],
+                            inline: false
+                        },
+                        {
+                            name: 'Reason',
+                            value: reason,
+                            inline: false
+                        },
+                        {
+                            name: 'Expires',
+                            value: `<t:${Math.floor(expiresAt.getTime() / 1000)}:F>`,
+                            inline: false
+                        }
+                    )
+                    .setFooter({
+                        text: 'If you would like to dispute this punishment, contact a staff member.'
+                    })
+                    .setTimestamp();
+
+                await user.send({ embeds: [dmEmbed] }).catch(() => {});
+            } catch (dmError) {
+                console.error('[TEMPBAN] DM notification failed:', dmError);
             }
 
             return message.channel.send({
