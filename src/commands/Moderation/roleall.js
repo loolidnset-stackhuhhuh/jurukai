@@ -3,85 +3,23 @@ import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
 const APPROVE = '<:approve:1562121487165558947>';
 const WARNING = '<:warning:1562130172004540439>';
+const LOADING = '<a:loading:1579056603301154826>';
 
 const SUCCESS_COLOR = 0x57F287;
 const WARNING_COLOR = 0xFEE75C;
 const DENY_COLOR = 0xED4245;
-const HELP_COLOR = 0x282A2E;
+const LOADING_COLOR = 0xA9A9A9;
 
-function response(description, color) {
+function makeEmbed(description, color) {
     return new EmbedBuilder()
         .setColor(color)
         .setDescription(description);
 }
 
-function normalize(value) {
-    return value.toLowerCase().trim().replace(/\s+/g, ' ');
-}
-
-function buildHelp(client) {
-    return new EmbedBuilder()
-        .setColor(HELP_COLOR)
-        .setAuthor({
-            name: 'Jurukai Help',
-            iconURL: client.user.displayAvatarURL({ size: 128 })
-        })
-        .setTitle('Command: role')
-        .setDescription('Add or remove a role from a server member.')
-        .addFields({
-            name: ' ',
-            value: '```Syntax: ,role @user @role\nSyntax: ,role add @user @role\nSyntax: ,role remove @user @role\nSyntax: ,roleall @role\nSyntax: ,r all @role\n\nAlias: ,r\nExample: ,r add Marion Community```',
-            inline: false
-        })
-        .setFooter({ text: 'Jurukai Help' });
-}
-
-function findMember(guild, query) {
-    const normalized = normalize(query);
-
-    const exact = guild.members.cache.filter(member =>
-        normalize(member.displayName) === normalized ||
-        normalize(member.user.username) === normalized
-    );
-
-    if (exact.size === 1) return { member: exact.first() };
-    if (exact.size > 1) return { ambiguous: true };
-
-    const partial = guild.members.cache.filter(member =>
-        normalize(member.displayName).includes(normalized) ||
-        normalize(member.user.username).includes(normalized)
-    );
-
-    if (partial.size === 1) return { member: partial.first() };
-    if (partial.size > 1) return { ambiguous: true };
-
-    return { member: null };
-}
-
-function findRole(guild, query) {
-    const normalized = normalize(query);
-
-    const exact = guild.roles.cache.filter(role =>
-        normalize(role.name) === normalized
-    );
-
-    if (exact.size === 1) return { role: exact.first() };
-    if (exact.size > 1) return { ambiguous: true };
-
-    const partial = guild.roles.cache.filter(role =>
-        normalize(role.name).includes(normalized)
-    );
-
-    if (partial.size === 1) return { role: partial.first() };
-    if (partial.size > 1) return { ambiguous: true };
-
-    return { role: null };
-}
-
 export default {
-    name: 'role',
-    aliases: ['r'],
-    cooldown: 3,
+    name: 'roleall',
+    aliases: [],
+    cooldown: 10,
     handlesPermissions: true,
 
     async execute(client, message, args) {
@@ -93,7 +31,7 @@ export default {
         ) {
             return message.channel.send({
                 embeds: [
-                    response(
+                    makeEmbed(
                         `${WARNING} <@${message.author.id}>: You're **missing** the permission: **Manage roles**`,
                         WARNING_COLOR
                     )
@@ -101,121 +39,38 @@ export default {
             });
         }
 
-        if (!args.length) {
-            return message.channel.send({
-                embeds: [buildHelp(client)]
-            });
-        }
+        const roleMention = message.mentions.roles.first();
+        const roleQuery = args.join(' ').replace(/<@&\d+>/g, '').trim();
 
-        if (args[0].toLowerCase() === 'all') {
-            const roleallCommand = [...client.commands.values()].find(
-    command => command.name?.toLowerCase() === 'roleall'
-);
+        let role = roleMention;
 
-            if (!roleallCommand) {
-                return message.channel.send({
-                    embeds: [
-                        response(
-                            `<:deny:1562121610813513871> The **roleall** command could not be found.`,
-                            DENY_COLOR
-                        )
-                    ]
-                });
-            }
-
-            return roleallCommand.execute(client, message, args.slice(1));
-        }
-
-        let action = 'toggle';
-
-        if (['add', 'remove'].includes(args[0].toLowerCase())) {
-            action = args.shift().toLowerCase();
-        }
-
-        const mentionedMember = message.mentions.members.first();
-        const mentionedRole = message.mentions.roles.first();
-
-        let member;
-        let role;
-
-        if (mentionedMember) {
-            member = mentionedMember;
-        } else {
-            const userQuery = args[0];
-
-            if (!userQuery) {
-                return message.channel.send({
-                    embeds: [
-                        response(`${WARNING} Please provide a member.`, WARNING_COLOR)
-                    ]
-                });
-            }
-
-            if (/^\d{17,20}$/.test(userQuery)) {
-                member = await guild.members.fetch(userQuery).catch(() => null);
+        if (!role && roleQuery) {
+            if (/^\d{17,20}$/.test(roleQuery)) {
+                role = await guild.roles.fetch(roleQuery).catch(() => null);
             } else {
-                const result = findMember(guild, userQuery);
+                const matches = guild.roles.cache.filter(
+                    r => r.name.toLowerCase() === roleQuery.toLowerCase()
+                );
 
-                if (result.ambiguous) {
-                    return message.channel.send({
-                        embeds: [
-                            response(
-                                `${WARNING} Multiple members match **${userQuery}**. Use their exact nickname, username, or ID.`,
-                                WARNING_COLOR
-                            )
-                        ]
-                    });
-                }
-
-                member = result.member;
+                if (matches.size === 1) role = matches.first();
             }
         }
 
-        if (!member) {
+        if (!role) {
             return message.channel.send({
                 embeds: [
-                    response(`${WARNING} I couldn't find that server member.`, WARNING_COLOR)
+                    makeEmbed(
+                        `${WARNING} Please provide a valid role mention, ID, or exact role name.`,
+                        WARNING_COLOR
+                    )
                 ]
             });
         }
 
-        if (mentionedRole) {
-            role = mentionedRole;
-        } else {
-            const roleQuery = args.slice(1).join(' ');
-
-            if (!roleQuery) {
-                return message.channel.send({
-                    embeds: [
-                        response(`${WARNING} Please provide a role name, mention, or ID.`, WARNING_COLOR)
-                    ]
-                });
-            }
-
-            if (/^\d{17,20}$/.test(roleQuery)) {
-                role = await guild.roles.fetch(roleQuery).catch(() => null);
-            } else {
-                const result = findRole(guild, roleQuery);
-
-                if (result.ambiguous) {
-                    return message.channel.send({
-                        embeds: [
-                            response(
-                                `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
-                                WARNING_COLOR
-                            )
-                        ]
-                    });
-                }
-
-                role = result.role;
-            }
-        }
-
-        if (!role || role.id === guild.id || role.managed) {
+        if (role.id === guild.id || role.managed) {
             return message.channel.send({
                 embeds: [
-                    response(`${WARNING} I couldn't find a valid assignable role.`, WARNING_COLOR)
+                    makeEmbed(`${WARNING} That role cannot be assigned.`, WARNING_COLOR)
                 ]
             });
         }
@@ -225,7 +80,7 @@ export default {
         if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
             return message.channel.send({
                 embeds: [
-                    response(`${WARNING} I need the **Manage roles** permission.`, DENY_COLOR)
+                    makeEmbed(`${WARNING} I need the **Manage roles** permission.`, DENY_COLOR)
                 ]
             });
         }
@@ -233,7 +88,7 @@ export default {
         if (role.position >= botMember.roles.highest.position) {
             return message.channel.send({
                 embeds: [
-                    response(
+                    makeEmbed(
                         `${WARNING} I cannot manage that role. Move my highest role above it.`,
                         DENY_COLOR
                     )
@@ -247,7 +102,7 @@ export default {
         ) {
             return message.channel.send({
                 embeds: [
-                    response(
+                    makeEmbed(
                         `${WARNING} You cannot manage a role equal to or higher than your highest role.`,
                         DENY_COLOR
                     )
@@ -255,65 +110,110 @@ export default {
             });
         }
 
-        const hasRole = member.roles.cache.has(role.id);
-
-        if (action === 'add' && hasRole) {
-            return message.channel.send({
-                embeds: [
-                    response(`${WARNING} ${member} already has ${role}.`, WARNING_COLOR)
-                ],
-                allowedMentions: { parse: [] }
-            });
-        }
-
-        if (action === 'remove' && !hasRole) {
-            return message.channel.send({
-                embeds: [
-                    response(`${WARNING} ${member} doesn't have ${role}.`, WARNING_COLOR)
-                ],
-                allowedMentions: { parse: [] }
-            });
-        }
-
-        const shouldAdd = action === 'add' || (action === 'toggle' && !hasRole);
+        let loadingMessage;
 
         try {
-            if (shouldAdd) {
-                await member.roles.add(role, `Role assigned by ${message.author.tag}`);
+            loadingMessage = await message.channel.send({
+                embeds: [
+                    makeEmbed(
+                        `${LOADING} **Assigning ${role} to server members...**\n\nPreparing member list...`,
+                        LOADING_COLOR
+                    )
+                ],
+                allowedMentions: { parse: [] }
+            });
 
-                return message.channel.send({
+            const members = await guild.members.fetch();
+            const targets = [...members.values()].filter(
+                member => !member.roles.cache.has(role.id)
+            );
+
+            const total = targets.length;
+
+            if (total === 0) {
+                await loadingMessage.edit({
                     embeds: [
-                        response(
-                            `${APPROVE} Successfully added ${role} to ${member}.`,
+                        makeEmbed(
+                            `${APPROVE} Everyone already has ${role}.`,
                             SUCCESS_COLOR
+                        )
+                    ]
+                });
+                return;
+            }
+
+            let completed = 0;
+            let succeeded = 0;
+            let failed = 0;
+
+            for (let i = 0; i < targets.length; i += 5) {
+                const batch = targets.slice(i, i + 5);
+
+                const results = await Promise.allSettled(
+                    batch.map(member =>
+                        member.roles.add(role, `Role all command by ${message.author.tag}`)
+                    )
+                );
+
+                for (const result of results) {
+                    if (result.status === 'fulfilled') {
+                        succeeded++;
+                    } else {
+                        failed++;
+                        console.error('[JURUMI] Role all assignment failed:', result.reason);
+                    }
+                    completed++;
+                }
+
+                const percentage = Math.floor((completed / total) * 100);
+
+                await loadingMessage.edit({
+                    embeds: [
+                        makeEmbed(
+                            `${LOADING} **Assigning ${role} to server members...**\n\n` +
+                            `**Progress:** ${completed}/${total} (${percentage}%)\n` +
+                            `**Successful:** ${succeeded}\n` +
+                            `**Failed:** ${failed}`,
+                            LOADING_COLOR
                         )
                     ],
                     allowedMentions: { parse: [] }
-                });
+                }).catch(() => null);
+
+                if (i + 5 < targets.length) {
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
             }
 
-            await member.roles.remove(role, `Role removed by ${message.author.tag}`);
+            const finalColor = failed > 0 ? WARNING_COLOR : SUCCESS_COLOR;
 
-            return message.channel.send({
+            await loadingMessage.edit({
                 embeds: [
-                    response(
-                        `${APPROVE} Successfully removed ${role} from ${member}.`,
-                        SUCCESS_COLOR
+                    makeEmbed(
+                        `${APPROVE} **Role assignment completed.**\n\n` +
+                        `**Role:** ${role}\n` +
+                        `**Successful:** ${succeeded}\n` +
+                        `**Failed:** ${failed}\n` +
+                        `**Total processed:** ${completed}`,
+                        finalColor
                     )
                 ],
                 allowedMentions: { parse: [] }
             });
-        } catch (error) {
-            console.error('[JURUMI] Role command failed:', error);
 
-            return message.channel.send({
-                embeds: [
-                    response(
-                        `${WARNING} I couldn't change that role. Check my permissions and role position.`,
-                        DENY_COLOR
-                    )
-                ]
-            });
+        } catch (error) {
+            console.error('[JURUMI] Role all command failed:', error);
+
+            const errorEmbed = makeEmbed(
+                `${WARNING} I couldn't finish assigning that role. Check my permissions and try again.`,
+                DENY_COLOR
+            );
+
+            if (loadingMessage) {
+                await loadingMessage.edit({ embeds: [errorEmbed] }).catch(() => null);
+            } else {
+                await message.channel.send({ embeds: [errorEmbed] });
+            }
         }
     }
 };
