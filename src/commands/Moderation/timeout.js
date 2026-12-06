@@ -5,22 +5,19 @@ function parseDuration(value) {
     const match = value?.match(/^(\d+)(s|m|h|d|w)$/i);
     if (!match) return null;
 
-    const amount = Number(match[1]);
     const units = {
         s: 1000,
-        m: 60 * 1000,
-        h: 60 * 60 * 1000,
-        d: 24 * 60 * 60 * 1000,
-        w: 7 * 24 * 60 * 60 * 1000
+        m: 60000,
+        h: 3600000,
+        d: 86400000,
+        w: 604800000
     };
 
-    const duration = amount * units[match[2].toLowerCase()];
+    const duration = Number(match[1]) * units[match[2].toLowerCase()];
 
-    if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_TIMEOUT) {
-        return null;
-    }
-
-    return duration;
+    return Number.isFinite(duration) && duration > 0 && duration <= MAX_TIMEOUT
+        ? duration
+        : null;
 }
 
 export default {
@@ -34,26 +31,48 @@ export default {
         try {
             if (!message.guild || !message.member) return;
 
-            const hasPermission =
-                message.member.id === message.guild.ownerId ||
-                message.member.permissions.has('ModerateMembers');
-
-            if (!hasPermission) return;
+            const botMember = message.guild.members.me;
+            if (!botMember) return;
 
             const target =
                 message.mentions.members.first() ||
                 (args[0] ? await message.guild.members.fetch(args[0]).catch(() => null) : null);
 
-            if (!target) return;
+            if (!target) {
+                console.warn('[TIMEOUT] Target member not found.');
+                return;
+            }
+
+            const duration = parseDuration(args[1]);
+            if (!duration) {
+                console.warn('[TIMEOUT] Invalid duration.');
+                return;
+            }
+
+            const permissions = botMember.permissions.toArray();
+
+            console.log('[TIMEOUT] Diagnostic:', {
+                guild: message.guild.id,
+                bot: client.user.id,
+                target: target.id,
+                botAdministrator: botMember.permissions.has('Administrator'),
+                botModerateMembers: botMember.permissions.has('ModerateMembers'),
+                botRole: botMember.roles.highest.name,
+                botRolePosition: botMember.roles.highest.position,
+                targetRole: target.roles.highest.name,
+                targetRolePosition: target.roles.highest.position,
+                botHasAdministrator: permissions.includes('Administrator'),
+                targetIsOwner: target.id === message.guild.ownerId
+            });
+
+            const hasPermission =
+                message.member.id === message.guild.ownerId ||
+                message.member.permissions.has('ModerateMembers');
+
+            if (!hasPermission) return;
             if (target.id === message.author.id) return;
             if (target.id === message.guild.ownerId) return;
             if (target.id === client.user.id) return;
-
-            const duration = parseDuration(args[1]);
-            if (!duration) return;
-
-            const botMember = message.guild.members.me;
-            if (!botMember) return;
 
             if (!botMember.permissions.has('ModerateMembers')) return;
             if (target.roles.highest.position >= botMember.roles.highest.position) return;
@@ -63,9 +82,10 @@ export default {
                 target.roles.highest.position >= message.member.roles.highest.position
             ) return;
 
-            const reason = args.slice(2).join(' ') || 'No reason provided';
-
-            await target.timeout(duration, reason);
+            await target.timeout(
+                duration,
+                args.slice(2).join(' ') || 'No reason provided'
+            );
         } catch (error) {
             console.error('[TIMEOUT] Command failed:', error);
         }
