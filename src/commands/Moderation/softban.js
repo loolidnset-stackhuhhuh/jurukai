@@ -109,7 +109,7 @@ export default {
 
         try {
             await guild.members.ban(target, {
-                deleteMessageSeconds: 7 * 24 * 60 * 60,
+                deleteMessageSeconds: 604800,
                 reason: `${reason} | Softbanned by ${message.author.tag}`
             });
 
@@ -119,7 +119,7 @@ export default {
             );
 
             return message.channel.send('👍');
-            });
+
         } catch (error) {
             console.error('[JURUKAI SOFTBAN] Error:', error);
 
