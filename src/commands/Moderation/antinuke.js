@@ -51,18 +51,11 @@ function buildHelp(client) {
         .setDescription(
             'Browse every antinuke command and configuration surface.'
         )
-        .addFields(
-            {
-                name: 'Syntax',
-                value: '`,antinuke`',
-                inline: false
-            },
-            {
-                name: 'Example',
-                value: '`,antinuke`',
-                inline: false
-            }
-        )
+        .addFields({
+    name: ' ',
+    value: '```Syntax: ,antinuke\nExample: ,antinuke```',
+    inline: false
+})
         .setFooter({
             text: 'Jurukai Help'
         });
