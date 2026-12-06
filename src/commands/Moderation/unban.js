@@ -19,7 +19,7 @@ export default {
                 .setColor(0x282A2E)
                 .setAuthor({
                     name: 'Jurukai Help',
-                    iconURL: message.client.user.displayAvatarURL()
+                    iconURL: message.guild.client.user.displayAvatarURL()
                 })
                 .setTitle('Command: unban')
                 .setDescription('Unban a user from the server.')
