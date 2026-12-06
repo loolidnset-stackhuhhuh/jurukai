@@ -16,10 +16,7 @@ function response(description, color) {
 }
 
 function normalize(value) {
-    return value
-        .toLowerCase()
-        .trim()
-        .replace(/\s+/g, ' ');
+    return value.toLowerCase().trim().replace(/\s+/g, ' ');
 }
 
 function buildHelp(client) {
@@ -30,7 +27,7 @@ function buildHelp(client) {
             iconURL: client.user.displayAvatarURL({ size: 128 })
         })
         .setTitle('Command: role')
-        .setDescription('Give a role to a server member.')
+        .setDescription('Add or remove a role from a server member.')
         .addFields({
             name: ' ',
             value: '```Syntax: ,role @user @role\nSyntax: ,role USER_ID ROLE_ID\nSyntax: ,role nickname role name\n\nAlias: ,r\nExample: ,r Marion Community```',
@@ -47,26 +44,16 @@ function findMember(guild, query) {
         normalize(member.user.username) === normalized
     );
 
-    if (exact.size === 1) {
-        return { member: exact.first() };
-    }
-
-    if (exact.size > 1) {
-        return { ambiguous: true };
-    }
+    if (exact.size === 1) return { member: exact.first() };
+    if (exact.size > 1) return { ambiguous: true };
 
     const partial = guild.members.cache.filter(member =>
         normalize(member.displayName).includes(normalized) ||
         normalize(member.user.username).includes(normalized)
     );
 
-    if (partial.size === 1) {
-        return { member: partial.first() };
-    }
-
-    if (partial.size > 1) {
-        return { ambiguous: true };
-    }
+    if (partial.size === 1) return { member: partial.first() };
+    if (partial.size > 1) return { ambiguous: true };
 
     return { member: null };
 }
@@ -78,25 +65,15 @@ function findRole(guild, query) {
         normalize(role.name) === normalized
     );
 
-    if (exact.size === 1) {
-        return { role: exact.first() };
-    }
-
-    if (exact.size > 1) {
-        return { ambiguous: true };
-    }
+    if (exact.size === 1) return { role: exact.first() };
+    if (exact.size > 1) return { ambiguous: true };
 
     const partial = guild.roles.cache.filter(role =>
         normalize(role.name).includes(normalized)
     );
 
-    if (partial.size === 1) {
-        return { role: partial.first() };
-    }
-
-    if (partial.size > 1) {
-        return { ambiguous: true };
-    }
+    if (partial.size === 1) return { role: partial.first() };
+    if (partial.size > 1) return { ambiguous: true };
 
     return { role: null };
 }
@@ -152,7 +129,7 @@ export default {
                     return message.channel.send({
                         embeds: [
                             response(
-                                `${WARNING} Multiple members match **${userQuery}**. Please use their exact nickname, username, or ID.`,
+                                `${WARNING} Multiple members match **${userQuery}**. Use their exact nickname, username, or ID.`,
                                 WARNING_COLOR
                             )
                         ]
@@ -166,10 +143,7 @@ export default {
         if (!member) {
             return message.channel.send({
                 embeds: [
-                    response(
-                        `${WARNING} I couldn't find that server member.`,
-                        WARNING_COLOR
-                    )
+                    response(`${WARNING} I couldn't find that server member.`, WARNING_COLOR)
                 ]
             });
         }
@@ -182,10 +156,7 @@ export default {
             if (!roleQuery) {
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${WARNING} Please provide a role name, mention, or ID.`,
-                            WARNING_COLOR
-                        )
+                        response(`${WARNING} Please provide a role name, mention, or ID.`, WARNING_COLOR)
                     ]
                 });
             }
@@ -199,7 +170,7 @@ export default {
                     return message.channel.send({
                         embeds: [
                             response(
-                                `${WARNING} Multiple roles match **${roleQuery}**. Please use the complete role name or ID.`,
+                                `${WARNING} Multiple roles match **${roleQuery}**. Use the complete role name or ID.`,
                                 WARNING_COLOR
                             )
                         ]
@@ -213,10 +184,7 @@ export default {
         if (!role || role.id === guild.id || role.managed) {
             return message.channel.send({
                 embeds: [
-                    response(
-                        `${WARNING} I couldn't find a valid assignable role.`,
-                        WARNING_COLOR
-                    )
+                    response(`${WARNING} I couldn't find a valid assignable role.`, WARNING_COLOR)
                 ]
             });
         }
@@ -226,10 +194,7 @@ export default {
         if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
             return message.channel.send({
                 embeds: [
-                    response(
-                        `${WARNING} I need the **Manage roles** permission.`,
-                        DENY_COLOR
-                    )
+                    response(`${WARNING} I need the **Manage roles** permission.`, DENY_COLOR)
                 ]
             });
         }
@@ -238,7 +203,7 @@ export default {
             return message.channel.send({
                 embeds: [
                     response(
-                        `${WARNING} I cannot assign that role. Move my highest role above it.`,
+                        `${WARNING} I cannot manage that role. Move my highest role above it.`,
                         DENY_COLOR
                     )
                 ]
@@ -252,37 +217,56 @@ export default {
             return message.channel.send({
                 embeds: [
                     response(
-                        `${WARNING} You cannot assign a role equal to or higher than your highest role.`,
+                        `${WARNING} You cannot manage a role equal to or higher than your highest role.`,
                         DENY_COLOR
                     )
                 ]
             });
         }
 
-        if (member.roles.cache.has(role.id)) {
+        try {
+            if (member.roles.cache.has(role.id)) {
+                await member.roles.remove(
+                    role,
+                    `Role removed by ${message.author.tag}`
+                );
+
+                return message.channel.send({
+                    embeds: [
+                        response(
+                            `${APPROVE} Successfully removed ${role} from ${member}.`,
+                            SUCCESS_COLOR
+                        )
+                    ],
+                    allowedMentions: { parse: [] }
+                });
+            }
+
+            await member.roles.add(
+                role,
+                `Role assigned by ${message.author.tag}`
+            );
+
             return message.channel.send({
                 embeds: [
                     response(
-                        `${WARNING} ${member} already has ${role}.`,
-                        WARNING_COLOR
+                        `${APPROVE} Successfully added ${role} to ${member}.`,
+                        SUCCESS_COLOR
+                    )
+                ],
+                allowedMentions: { parse: [] }
+            });
+        } catch (error) {
+            console.error('[JURUMI] Role command failed:', error);
+
+            return message.channel.send({
+                embeds: [
+                    response(
+                        `${WARNING} I couldn't change that role. Check my permissions and role position.`,
+                        DENY_COLOR
                     )
                 ]
             });
         }
-
-        await member.roles.add(
-            role,
-            `Role assigned by ${message.author.tag}`
-        );
-
-        return message.channel.send({
-            embeds: [
-                response(
-                    `${APPROVE} Successfully added ${role} to ${member}.`,
-                    SUCCESS_COLOR
-                )
-            ],
-            allowedMentions: { parse: [] }
-        });
     }
 };
