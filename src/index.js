@@ -26,16 +26,16 @@ const PRESENCE_SETTINGS = {
     status: 'online',
 
     // Keep false to have no activity displayed
-    activitiesEnabled: ActivityType.Watching, name: 'jurukai.com',
+    activitiesEnabled: true,
 
     // Add activities here when you want them enabled
     // Types: Playing, Watching, Listening, Competing
     activities: [
-        // { type: ActivityType.Playing, name: 'with commands' },
-        // { type: ActivityType.Watching, name: 'over the server' },
-        // { type: ActivityType.Listening, name: 'your requests' },
-        // { type: ActivityType.Competing, name: 'for the top spot' }
-    ],
+    { type: ActivityType.Playing, name: 'with commands' },
+    { type: ActivityType.Watching, name: 'over the server' },
+    { type: ActivityType.Listening, name: 'your requests' },
+    { type: ActivityType.Competing, name: 'for the top spot' }
+],
 
     // Rotate through activities when more than one is added
     rotationIntervalSeconds: 15,
@@ -43,6 +43,7 @@ const PRESENCE_SETTINGS = {
     // Optional custom status text
     // Leave as null to disable
     customStatus: discord.gg/jurukai
+    customStatis: /jurukai, best bot
 };
 
 // ==========================================
