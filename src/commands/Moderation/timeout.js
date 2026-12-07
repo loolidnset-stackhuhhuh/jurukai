@@ -5,7 +5,7 @@ const WARNING = '<:warning:1562130172004540439>';
 const APPROVE = '<:approve:1562121487165558947>';
 
 const SUCCESS_COLOR = 0x282A2E;
-const DENY_COLOR = 0xED4245;
+const ERROR_COLOR = 0xED4245;
 const MAX_TIMEOUT = 28 * 24 * 60 * 60 * 1000;
 
 function parseDuration(value) {
@@ -61,7 +61,13 @@ function getTargetId(input) {
     return /^\d{17,20}$/.test(input) ? input : null;
 }
 
-function buildHelp(client) {
+function errorEmbed(message) {
+    return new EmbedBuilder()
+        .setColor(ERROR_COLOR)
+        .setDescription(`${WARNING} ${message}`);
+}
+
+function helpEmbed(client) {
     return new EmbedBuilder()
         .setColor(SUCCESS_COLOR)
         .setAuthor({
@@ -71,13 +77,17 @@ function buildHelp(client) {
         .setTitle('Command: timeout')
         .setDescription('Temporarily prevent a server member from communicating.')
         .addFields({
-            name: ' ',
+            name: 'Usage',
             value: [
-                'Syntax: ,timeout @user <duration> [reason]',
-                'Example: ,timeout @user 10m Spamming',
-                'Durations: 30s, 5m, 2h, 1d, 1w',
-                'Maximum duration: 28 days'
-            ].map(line => `\`${line}\``).join('\n')
+                '`,timeout @user <duration> [reason]`',
+                '`,timeout userID <duration> [reason]`',
+                '',
+                '**Example:**',
+                '`,timeout @user 10m Spamming`',
+                '',
+                '**Durations:** `30s`, `5m`, `2h`, `1d`, `1w`',
+                '**Maximum:** `28 days`'
+            ].join('\n')
         });
 }
 
@@ -96,79 +106,101 @@ export default {
 
         if (!args[0]) {
             return message.channel.send({
-                embeds: [buildHelp(client)]
+                embeds: [helpEmbed(client)]
             });
         }
 
         const targetId = getTargetId(args[0]);
 
         if (!targetId) {
-            return message.reply(
-                `${WARNING} Usage: \`,timeout @user <duration> [reason]\``
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    'Invalid user. Mention a member or provide their user ID.'
+                )]
+            });
         }
 
         const duration = parseDuration(args[1]);
 
         if (!duration) {
-            return message.reply(
-                `${WARNING} Invalid duration. Use \`30s\`, \`5m\`, \`2h\`, \`1d\` or \`1w\`. Maximum: \`28d\`.`
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    'Invalid duration. Use `30s`, `5m`, `2h`, `1d`, or `1w`. Maximum: `28d`.'
+                )]
+            });
         }
 
         if (
             message.author.id !== guild.ownerId &&
             !message.member.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
-            return message.reply(
-                `${WARNING} You need the \`Moderate Members\` permission.`
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    'You need the `Moderate Members` permission.'
+                )]
+            });
         }
 
         if (targetId === message.author.id) {
-            return message.reply(`${WARNING} You cannot timeout yourself.`);
+            return message.reply({
+                embeds: [errorEmbed('You cannot timeout yourself.')]
+            });
         }
 
         if (targetId === guild.ownerId) {
-            return message.reply(`${WARNING} You cannot timeout the server owner.`);
+            return message.reply({
+                embeds: [errorEmbed('You cannot timeout the server owner.')]
+            });
         }
 
         if (targetId === client.user.id) {
-            return message.reply(`${WARNING} You cannot timeout me.`);
+            return message.reply({
+                embeds: [errorEmbed('You cannot timeout me.')]
+            });
         }
 
         const target = await guild.members.fetch(targetId).catch(() => null);
 
         if (!target) {
-            return message.reply(
-                `${WARNING} I couldn't find that member in this server.`
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    "I couldn't find that member in this server."
+                )]
+            });
         }
 
         const botMember = guild.members.me;
 
-        if (!botMember ||
-            !botMember.permissions.has(PermissionFlagsBits.ModerateMembers)) {
-            return message.reply(
-                `${WARNING} I need the \`Moderate Members\` permission.`
-            );
+        if (
+            !botMember ||
+            !botMember.permissions.has(PermissionFlagsBits.ModerateMembers)
+        ) {
+            return message.reply({
+                embeds: [errorEmbed(
+                    'I need the `Moderate Members` permission.'
+                )]
+            });
         }
 
         if (
             target.roles.highest.comparePositionTo(botMember.roles.highest) >= 0
         ) {
-            return message.reply(
-                `${WARNING} I cannot timeout someone with an equal or higher role than mine.`
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    'I cannot timeout someone with an equal or higher role than mine.'
+                )]
+            });
         }
 
         if (
             message.author.id !== guild.ownerId &&
             target.roles.highest.comparePositionTo(message.member.roles.highest) >= 0
         ) {
-            return message.reply(
-                `${WARNING} You cannot timeout someone with an equal or higher role.`
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    'You cannot timeout someone with an equal or higher role.'
+                )]
+            });
         }
 
         const reason = args.slice(2).join(' ').trim() || 'No reason provided';
@@ -184,44 +216,45 @@ export default {
             console.error('[JURUKAI TIMEOUT] Error:', error);
 
             if (error.code === 50013) {
-                return message.reply(
-                    `${WARNING} I don't have permission to timeout that member.`
-                );
+                return message.reply({
+                    embeds: [errorEmbed(
+                        "I don't have permission to timeout that member."
+                    )]
+                });
             }
 
-            return message.reply(
-                `${WARNING} The timeout could not be completed. Check my permissions and try again.`
-            );
+            return message.reply({
+                embeds: [errorEmbed(
+                    'The timeout could not be completed. Check my permissions and try again.'
+                )]
+            });
         }
 
         const dmEmbed = new EmbedBuilder()
-            .setColor(DENY_COLOR)
+            .setColor(ERROR_COLOR)
             .setTitle('You have been timed out')
             .setDescription(
                 `You have been timed out in **${guild.name}**.`
             )
-            .setThumbnail(guild.iconURL({ size: 256 }) || null)
             .addFields(
                 {
                     name: 'Moderator',
-                    value: message.author.tag,
-                    inline: false
+                    value: message.author.tag
                 },
                 {
                     name: 'Duration',
-                    value: durationText,
-                    inline: false
+                    value: durationText
                 },
                 {
                     name: 'Reason',
-                    value: safeReason,
-                    inline: false
+                    value: safeReason
                 }
             )
-            .setFooter({
-                text: 'If you would like to dispute this punishment, contact a staff member.'
-            })
             .setTimestamp();
+
+        if (guild.iconURL()) {
+            dmEmbed.setThumbnail(guild.iconURL({ size: 256 }));
+        }
 
         let dmSent = true;
 
@@ -231,17 +264,10 @@ export default {
             dmSent = false;
         }
 
-        const response = new EmbedBuilder()
-            .setColor(SUCCESS_COLOR)
-            .setDescription(
-                `${APPROVE} **${target.user.tag}** has been timed out for **${durationText}**.\n**Reason:** ${safeReason}` +
-                (dmSent
-                    ? ''
-                    : `\n\n${WARNING} I couldn't deliver the timeout DM.`)
-            );
+        if (!dmSent) {
+            console.warn(`[TIMEOUT] Could not DM ${target.user.tag}.`);
+        }
 
-        return message.channel.send({
-            embeds: [response]
-        });
+        return message.channel.send(APPROVE);
     }
 };
