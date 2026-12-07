@@ -6,6 +6,7 @@ const APPROVE = '<:approve:1562121487165558947>';
 
 const SUCCESS_COLOR = 0x282A2E;
 const ERROR_COLOR = 0xED4245;
+const DEFAULT_TIMEOUT = 5 * 60 * 1000;
 const MAX_TIMEOUT = 28 * 24 * 60 * 60 * 1000;
 
 function parseDuration(value) {
@@ -79,13 +80,16 @@ function helpEmbed(client) {
         .addFields({
             name: 'Usage',
             value: [
+                '`,timeout @user`',
+                '`,to @user`',
                 '`,timeout @user <duration> [reason]`',
-                '`,timeout userID <duration> [reason]`',
                 '',
                 '**Example:**',
+                '`,timeout @user` — 5 minutes',
                 '`,timeout @user 10m Spamming`',
                 '',
                 '**Durations:** `30s`, `5m`, `2h`, `1d`, `1w`',
+                '**Default:** `5 minutes`',
                 '**Maximum:** `28 days`'
             ].join('\n')
         });
@@ -93,11 +97,11 @@ function helpEmbed(client) {
 
 export default {
     name: 'timeout',
-    aliases: [],
+    aliases: ['to'],
     cooldown: 3,
     requiredPermission: PermissionFlagsBits.ModerateMembers,
     description: 'Timeout a server member.',
-    usage: ',timeout @user <duration> [reason]',
+    usage: ',timeout @user [duration] [reason]',
 
     async execute(client, message, args) {
         const guild = message.guild;
@@ -120,15 +124,11 @@ export default {
             });
         }
 
-        const duration = parseDuration(args[1]);
-
-        if (!duration) {
-            return message.reply({
-                embeds: [errorEmbed(
-                    'Invalid duration. Use `30s`, `5m`, `2h`, `1d`, or `1w`. Maximum: `28d`.'
-                )]
-            });
-        }
+        const suppliedDuration = parseDuration(args[1]);
+        const duration = suppliedDuration || DEFAULT_TIMEOUT;
+        const reason = args.slice(suppliedDuration ? 2 : 1)
+            .join(' ')
+            .trim() || 'No reason provided';
 
         if (
             message.author.id !== guild.ownerId &&
@@ -203,7 +203,6 @@ export default {
             });
         }
 
-        const reason = args.slice(2).join(' ').trim() || 'No reason provided';
         const safeReason = reason.slice(0, 900);
         const durationText = formatDuration(duration);
 
@@ -256,15 +255,9 @@ export default {
             dmEmbed.setThumbnail(guild.iconURL({ size: 256 }));
         }
 
-        let dmSent = true;
-
         try {
             await target.send({ embeds: [dmEmbed] });
         } catch {
-            dmSent = false;
-        }
-
-        if (!dmSent) {
             console.warn(`[TIMEOUT] Could not DM ${target.user.tag}.`);
         }
 
