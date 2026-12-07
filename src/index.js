@@ -4,7 +4,8 @@ import 'dotenv/config';
 import {
     Client,
     GatewayIntentBits,
-    Events
+    Events,
+    ActivityType
 } from 'discord.js';
 
 import { loadCommands } from './handlers/commandHandler.js';
@@ -15,6 +16,38 @@ import { initializeAntiNukeDatabase } from './database/antinuke.js';
 import { initializeHardbanDatabase } from './database/hardban.js';
 import { initializeTempBanDatabase } from './database/tempban.js';
 import { initializeAutoRoleDatabase } from './database/autorole.js';
+
+// ==========================================
+// JURUKAI PRESENCE SETTINGS
+// ==========================================
+
+const PRESENCE_SETTINGS = {
+    // online, idle, dnd, or invisible
+    status: 'online',
+
+    // Keep false to have no activity displayed
+    activitiesEnabled: false,
+
+    // Add activities here when you want them enabled
+    // Types: Playing, Watching, Listening, Competing
+    activities: [
+        // { type: ActivityType.Playing, name: 'with commands' },
+        // { type: ActivityType.Watching, name: 'over the server' },
+        // { type: ActivityType.Listening, name: 'your requests' },
+        // { type: ActivityType.Competing, name: 'for the top spot' }
+    ],
+
+    // Rotate through activities when more than one is added
+    rotationIntervalSeconds: 15,
+
+    // Optional custom status text
+    // Leave as null to disable
+    customStatus: null
+};
+
+// ==========================================
+// BOT SETUP
+// ==========================================
 
 const token = process.env.DISCORD_TOKEN;
 
@@ -35,19 +68,80 @@ const client = new Client({
     ]
 });
 
-client.once(Events.ClientReady, readyClient => {
+// ==========================================
+// PRESENCE HANDLER
+// ==========================================
 
-    readyClient.user.setPresence({
-        status: 'online',
-        activities: []
+let activityIndex = 0;
+let activityRotation;
+
+function updatePresence() {
+    if (!client.user) return;
+
+    const activities = [];
+
+    if (PRESENCE_SETTINGS.customStatus) {
+        activities.push({
+            name: 'Custom Status',
+            type: ActivityType.Custom,
+            state: PRESENCE_SETTINGS.customStatus
+        });
+    }
+
+    if (
+        PRESENCE_SETTINGS.activitiesEnabled &&
+        PRESENCE_SETTINGS.activities.length > 0
+    ) {
+        const selectedActivity =
+            PRESENCE_SETTINGS.activities[
+                activityIndex % PRESENCE_SETTINGS.activities.length
+            ];
+
+        activities.push(selectedActivity);
+    }
+
+    client.user.setPresence({
+        status: PRESENCE_SETTINGS.status,
+        activities
     });
+}
+
+function startActivityRotation() {
+    if (activityRotation) {
+        clearInterval(activityRotation);
+    }
+
+    if (
+        !PRESENCE_SETTINGS.activitiesEnabled ||
+        PRESENCE_SETTINGS.activities.length <= 1
+    ) {
+        return;
+    }
+
+    activityRotation = setInterval(() => {
+        activityIndex =
+            (activityIndex + 1) %
+            PRESENCE_SETTINGS.activities.length;
+
+        updatePresence();
+    }, PRESENCE_SETTINGS.rotationIntervalSeconds * 1000);
+}
+
+client.once(Events.ClientReady, readyClient => {
+    updatePresence();
+    startActivityRotation();
 
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     console.log('ALTARE IS ONLINE');
     console.log(`Account: ${readyClient.user.tag}`);
     console.log(`Servers: ${readyClient.guilds.cache.size}`);
+    console.log(`Availability: ${PRESENCE_SETTINGS.status}`);
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 });
+
+// ==========================================
+// ERROR HANDLING
+// ==========================================
 
 client.on(Events.Error, error => {
     console.error('[ALTARE] Discord error:', error);
@@ -56,6 +150,10 @@ client.on(Events.Error, error => {
 process.on('unhandledRejection', error => {
     console.error('[ALTARE] Unhandled rejection:', error);
 });
+
+// ==========================================
+// START BOT
+// ==========================================
 
 async function startBot() {
     try {
