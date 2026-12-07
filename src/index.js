@@ -26,7 +26,7 @@ const PRESENCE_SETTINGS = {
     status: 'online',
 
     // Keep false to have no activity displayed
-    activitiesEnabled: false,
+    activitiesEnabled: ActivityType.Watching, name: 'jurukai.com',
 
     // Add activities here when you want them enabled
     // Types: Playing, Watching, Listening, Competing
@@ -42,7 +42,7 @@ const PRESENCE_SETTINGS = {
 
     // Optional custom status text
     // Leave as null to disable
-    customStatus: null
+    customStatus: discord.gg/jurukai
 };
 
 // ==========================================
