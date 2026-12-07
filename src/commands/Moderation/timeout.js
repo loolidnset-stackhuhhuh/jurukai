@@ -261,6 +261,6 @@ export default {
             console.warn(`[TIMEOUT] Could not DM ${target.user.tag}.`);
         }
 
-        return message.channel.send(APPROVE);
+        return message.channel.send('👍');
     }
 };
