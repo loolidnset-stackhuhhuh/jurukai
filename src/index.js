@@ -36,7 +36,8 @@ const PRESENCE_SETTINGS = {
 
     rotationIntervalSeconds: 15,
 
-    customStatus: 'discord.gg/jurukai'
+    customStatus: '.gg/jurukai'
+    customStatus: 'the best prefix bot'
 };
 
 // ==========================================
