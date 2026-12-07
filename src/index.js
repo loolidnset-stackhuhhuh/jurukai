@@ -36,6 +36,12 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, readyClient => {
+
+    readyClient.user.setPresence({
+        status: 'online',
+        activities: []
+    });
+
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     console.log('ALTARE IS ONLINE');
     console.log(`Account: ${readyClient.user.tag}`);
