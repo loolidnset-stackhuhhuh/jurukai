@@ -21,29 +21,22 @@ import { initializeAutoRoleDatabase } from './database/autorole.js';
 // JURUKAI PRESENCE SETTINGS
 // ==========================================
 
+
 const PRESENCE_SETTINGS = {
-    // online, idle, dnd, or invisible
     status: 'online',
 
-    // Keep false to have no activity displayed
     activitiesEnabled: true,
 
-    // Add activities here when you want them enabled
-    // Types: Playing, Watching, Listening, Competing
     activities: [
-    { type: ActivityType.Playing, name: 'with commands' },
-    { type: ActivityType.Watching, name: 'over the server' },
-    { type: ActivityType.Listening, name: 'your requests' },
-    { type: ActivityType.Competing, name: 'for the top spot' }
-],
+        { type: ActivityType.Playing, name: 'with commands' },
+        { type: ActivityType.Watching, name: 'over the server' },
+        { type: ActivityType.Listening, name: 'your requests' },
+        { type: ActivityType.Competing, name: 'for the top spot' }
+    ],
 
-    // Rotate through activities when more than one is added
     rotationIntervalSeconds: 15,
 
-    // Optional custom status text
-    // Leave as null to disable
-    customStatus: discord.gg/jurukai
-    customStatus: /jurukai, best bot
+    customStatus: 'discord.gg/jurukai'
 };
 
 // ==========================================
