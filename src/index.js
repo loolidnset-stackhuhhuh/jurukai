@@ -43,7 +43,7 @@ const PRESENCE_SETTINGS = {
     // Optional custom status text
     // Leave as null to disable
     customStatus: discord.gg/jurukai
-    customStatis: /jurukai, best bot
+    customStatus: /jurukai, best bot
 };
 
 // ==========================================
