@@ -65,7 +65,7 @@ function getTargetId(input) {
 function errorEmbed(message) {
     return new EmbedBuilder()
         .setColor(ERROR_COLOR)
-        .setDescription(`${WARNING} ${message}`);
+        .setDescription(`<:deny:1562121610813513871> ${message}`);
 }
 
 function helpEmbed(client) {
@@ -262,7 +262,7 @@ export default {
         }
         
 const successEmbed = new EmbedBuilder()
-  .setColor(SUCCESS_COLOR)
+  .setColor(0x57F287)
   .setDescription(
     `${APPROVE} ${target}: has been timed out for **${durationText}**.`
   );
