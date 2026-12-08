@@ -31,24 +31,27 @@ function parseDuration(value) {
 }
 
 function formatDuration(ms) {
-    const units = [
-        ['w', 604800000],
-        ['d', 86400000],
-        ['h', 3600000],
-        ['m', 60000],
-        ['s', 1000]
-    ];
+  const units = [
+    ['week', 604800000],
+    ['day', 86400000],
+    ['hour', 3600000],
+    ['minute', 60000],
+    ['second', 1000]
+  ];
 
-    const result = [];
+  const result = [];
 
-    for (const [name, size] of units) {
-        const amount = Math.floor(ms / size);
+  for (const [name, size] of units) {
+    const amount = Math.floor(ms / size);
 
-        if (amount > 0) {
-            result.push(`${amount}${name}`);
-            ms %= size;
-        }
+    if (amount > 0) {
+      result.push(`${amount} ${name}${amount === 1 ? '' : 's'}`);
+      ms %= size;
     }
+  }
+
+  return result.join(' ') || '0 seconds';
+}
 
     return result.join(' ') || '0s';
 }
@@ -260,7 +263,16 @@ export default {
         } catch {
             console.warn(`[TIMEOUT] Could not DM ${target.user.tag}.`);
         }
+        
+const successEmbed = new EmbedBuilder()
+  .setColor(SUCCESS_COLOR)
+  .setDescription(
+    `${APPROVE} ${target}: has been timed out for **${durationText}**.`
+  );
 
-        return message.channel.send('👍');
+return message.channel.send({
+  embeds: [successEmbed]
+});
+        
     }
 };
