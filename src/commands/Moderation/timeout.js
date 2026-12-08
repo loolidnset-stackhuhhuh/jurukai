@@ -117,7 +117,7 @@ export default {
         const targetId = getTargetId(args[0]);
 
         if (!targetId) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     'Invalid user. Mention a member or provide their user ID.'
                 )]
@@ -134,7 +134,7 @@ export default {
             message.author.id !== guild.ownerId &&
             !message.member.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     'You need the `Moderate Members` permission.'
                 )]
@@ -142,19 +142,19 @@ export default {
         }
 
         if (targetId === message.author.id) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed('You cannot timeout yourself.')]
             });
         }
 
         if (targetId === guild.ownerId) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed('You cannot timeout the server owner.')]
             });
         }
 
         if (targetId === client.user.id) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed('You cannot timeout me.')]
             });
         }
@@ -162,7 +162,7 @@ export default {
         const target = await guild.members.fetch(targetId).catch(() => null);
 
         if (!target) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     "I couldn't find that member in this server."
                 )]
@@ -175,7 +175,7 @@ export default {
             !botMember ||
             !botMember.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     'I need the `Moderate Members` permission.'
                 )]
@@ -185,7 +185,7 @@ export default {
         if (
             target.roles.highest.comparePositionTo(botMember.roles.highest) >= 0
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     'I cannot timeout someone with an equal or higher role than mine.'
                 )]
@@ -196,7 +196,7 @@ export default {
             message.author.id !== guild.ownerId &&
             target.roles.highest.comparePositionTo(message.member.roles.highest) >= 0
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     'You cannot timeout someone with an equal or higher role.'
                 )]
@@ -215,14 +215,14 @@ export default {
             console.error('[JURUKAI TIMEOUT] Error:', error);
 
             if (error.code === 50013) {
-                return message.reply({
+                return message.channel.send({
                     embeds: [errorEmbed(
                         "I don't have permission to timeout that member."
                     )]
                 });
             }
 
-            return message.reply({
+            return message.channel.send({
                 embeds: [errorEmbed(
                     'The timeout could not be completed. Check my permissions and try again.'
                 )]
