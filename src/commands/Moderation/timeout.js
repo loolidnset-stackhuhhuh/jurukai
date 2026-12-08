@@ -53,9 +53,6 @@ function formatDuration(ms) {
   return result.join(' ') || '0 seconds';
 }
 
-    return result.join(' ') || '0s';
-}
-
 function getTargetId(input) {
     if (!input) return null;
 
