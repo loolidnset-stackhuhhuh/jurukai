@@ -65,7 +65,7 @@ async function getTargetGiveaway(guildId, messageId, status) {
 
 export default {
     name: 'giveaway',
-    aliases: ['gaw'],
+    aliases: ['gaw', 'gw'],
     description: 'Create and manage reaction-based giveaways.',
     requiredPermission: PermissionFlagsBits.ManageGuild,
 
