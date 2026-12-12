@@ -8,7 +8,8 @@ import { getDatabase } from '../../database/connection.js';
 
 import {
     createGiveaway,
-    deleteGiveaway
+    deleteGiveaway,
+    getActiveGiveaways
 } from '../../database/giveaways.js';
 
 import {
@@ -20,7 +21,7 @@ import {
     createGiveawayEmbed
 } from '../../services/giveawayService.js';
 
-const COLOR = 0x5865F2;
+const COLOR = 0x303030;
 const EMOJI = '🎉';
 
 function responseEmbed(description, color = COLOR) {
@@ -28,6 +29,10 @@ function responseEmbed(description, color = COLOR) {
         .setColor(color)
         .setDescription(description);
 }
+
+// ==========================================
+// FIND TARGET GIVEAWAY
+// ==========================================
 
 async function getTargetGiveaway(guildId, messageId, status) {
     if (messageId) {
@@ -63,10 +68,68 @@ async function getTargetGiveaway(guildId, messageId, status) {
     return result.rows[0] ?? null;
 }
 
+// ==========================================
+// ACTIVE GIVEAWAY LIST
+// ==========================================
+
+async function sendGiveawayList(message) {
+    const giveaways = await getActiveGiveaways();
+
+    const guildGiveaways = giveaways.filter(
+        giveaway => giveaway.guild_id === message.guild.id
+    );
+
+    const embed = new EmbedBuilder()
+        .setColor(COLOR)
+        .setAuthor({
+            name: message.guild.name,
+            iconURL: message.guild.iconURL({ size: 256 }) || undefined
+        })
+        .setTitle('Active Giveaways');
+
+    if (guildGiveaways.length === 0) {
+        embed.setDescription('There are currently no active giveaways.');
+        
+        return message.channel.send({
+            embeds: [embed]
+        });
+    }
+
+    const entries = guildGiveaways.slice(0, 20).map(giveaway => {
+        const endTimestamp = Math.floor(
+            new Date(giveaway.ends_at).getTime() / 1000
+        );
+
+        return (
+            `**${giveaway.prize}**\n` +
+            `\`${giveaway.message_id}\` · ends <t:${endTimestamp}:R>`
+        );
+    });
+
+    embed.setDescription(entries.join('\n\n'));
+
+    if (guildGiveaways.length > 20) {
+        embed.setFooter({
+            text: `Showing 20 of ${guildGiveaways.length} active giveaways.`
+        });
+    }
+
+    return message.channel.send({
+        embeds: [embed]
+    });
+}
+
+// ==========================================
+// COMMAND
+// ==========================================
+
 export default {
     name: 'giveaway',
+
     aliases: ['gaw', 'gw'],
+
     description: 'Create and manage reaction-based giveaways.',
+
     requiredPermission: PermissionFlagsBits.ManageGuild,
 
     async execute(client, message, args) {
@@ -82,15 +145,24 @@ export default {
                     embeds: [
                         responseEmbed(
                             '**Giveaway Commands**\n\n' +
-                            '`,giveaway start <duration> <winners> <prize>`\n' +
-                            '`,giveaway end [message ID]`\n' +
-                            '`,giveaway reroll [message ID]`\n' +
-                            '`,giveaway delete [message ID]`\n\n' +
-                            '**Example:** `,giveaway start 1h 1 Nitro`\n\n' +
+                            '`,gw start <duration> <winners> <prize>`\n' +
+                            '`,gw list`\n' +
+                            '`,gw end [message ID]`\n' +
+                            '`,gw reroll [message ID]`\n' +
+                            '`,gw delete [message ID]`\n\n' +
+                            '**Example:** `,gw start 1h 1 Nitro`\n\n' +
                             'Members enter by reacting with 🎉.'
                         )
                     ]
                 });
+            }
+
+            // ======================================
+            // LIST GIVEAWAYS
+            // ======================================
+
+            if (subcommand === 'list') {
+                return sendGiveawayList(message);
             }
 
             // ======================================
@@ -113,12 +185,11 @@ export default {
                         embeds: [
                             responseEmbed(
                                 '**Invalid giveaway format.**\n\n' +
-                                'Use: `,giveaway start <duration> <winners> <prize>`\n' +
-                                'Example: `,giveaway start 1h 1 Nitro`\n\n' +
+                                'Use: `,gw start <duration> <winners> <prize>`\n' +
+                                'Example: `,gw start 1h 1 Nitro`\n\n' +
                                 'Duration examples: `30s`, `10m`, `1h`, `2d`, `1w`.\n' +
                                 'Duration must be between 10 seconds and 30 days.\n' +
-                                'Winner count must be between 1 and 20.',
-                                0xED4245
+                                'Winner count must be between 1 and 20.'
                             )
                         ]
                     });
@@ -138,7 +209,7 @@ export default {
                     winner_count: winnerCount,
                     ends_at: endsAt
                 };
-                
+
                 const announcement = await message.channel.send({
                     embeds: [
                         createGiveawayEmbed(giveawayData)
@@ -180,10 +251,7 @@ export default {
                 if (!giveaway) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed(
-                                'No active giveaway was found.',
-                                0xED4245
-                            )
+                            responseEmbed('No active giveaway was found.')
                         ]
                     });
                 }
@@ -193,10 +261,7 @@ export default {
                 if (!result) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed(
-                                'This giveaway has already ended.',
-                                0xED4245
-                            )
+                            responseEmbed('This giveaway has already ended.')
                         ]
                     });
                 }
@@ -224,10 +289,7 @@ export default {
                 if (!giveaway) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed(
-                                'No ended giveaway was found to reroll.',
-                                0xED4245
-                            )
+                            responseEmbed('No ended giveaway was found to reroll.')
                         ]
                     });
                 }
@@ -242,8 +304,7 @@ export default {
                         embeds: [
                             responseEmbed(
                                 result?.message ||
-                                'There are no new eligible entrants to reroll.',
-                                0xED4245
+                                'There are no new eligible entrants to reroll.'
                             )
                         ]
                     });
@@ -266,10 +327,7 @@ export default {
                 if (!giveaway) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed(
-                                'No giveaway was found to delete.',
-                                0xED4245
-                            )
+                            responseEmbed('No giveaway was found to delete.')
                         ]
                     });
                 }
@@ -288,8 +346,7 @@ export default {
                         await giveawayMessage.delete();
                     }
                 } catch {
-                    // Continue deleting the database record
-                    // even if the announcement is already missing.
+                    // Continue deleting the database record.
                 }
 
                 await deleteGiveaway(giveaway.message_id);
@@ -304,14 +361,13 @@ export default {
             }
 
             // ======================================
-            // UNKNOWN SUBCOMMAND
+            // UNKNOWN COMMAND
             // ======================================
 
             return message.channel.send({
                 embeds: [
                     responseEmbed(
-                        'Unknown giveaway command. Use `,giveaway` to view the commands.',
-                        0xED4245
+                        'Unknown giveaway command. Use `,gw` to view the commands.'
                     )
                 ]
             });
@@ -322,8 +378,7 @@ export default {
             return message.channel.send({
                 embeds: [
                     responseEmbed(
-                        'Something went wrong while processing this giveaway.',
-                        0xED4245
+                        'Something went wrong while processing this giveaway.'
                     )
                 ]
             }).catch(() => {});
