@@ -18,6 +18,8 @@ import { initializeTempBanDatabase } from './database/tempban.js';
 import { initializeAutoRoleDatabase } from './database/autorole.js';
 import { initializeGiveawayDatabase } from './database/giveaways.js';
 
+import { startGiveawayScheduler } from './services/giveawayService.js';
+
 // ==========================================
 // JURUKAI PRESENCE SETTINGS
 // ==========================================
@@ -25,14 +27,12 @@ import { initializeGiveawayDatabase } from './database/giveaways.js';
 const PRESENCE_SETTINGS = {
     status: 'online',
     activitiesEnabled: true,
-
     activities: [
         { type: ActivityType.Playing, name: 'with commands' },
         { type: ActivityType.Watching, name: 'over the server' },
         { type: ActivityType.Listening, name: 'your requests' },
         { type: ActivityType.Competing, name: 'for the top spot' }
     ],
-
     rotationIntervalSeconds: 15,
     customStatus: '.gg/jurukai'
 };
@@ -122,6 +122,9 @@ function startActivityRotation() {
 client.once(Events.ClientReady, readyClient => {
     updatePresence();
     startActivityRotation();
+
+    // Start automatic giveaway checks.
+    startGiveawayScheduler(client);
 
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     console.log('ALTARE IS ONLINE');
