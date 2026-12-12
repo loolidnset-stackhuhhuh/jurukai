@@ -16,15 +16,14 @@ import { initializeAntiNukeDatabase } from './database/antinuke.js';
 import { initializeHardbanDatabase } from './database/hardban.js';
 import { initializeTempBanDatabase } from './database/tempban.js';
 import { initializeAutoRoleDatabase } from './database/autorole.js';
+import { initializeGiveawayDatabase } from './database/giveaways.js';
 
 // ==========================================
 // JURUKAI PRESENCE SETTINGS
 // ==========================================
 
-
 const PRESENCE_SETTINGS = {
     status: 'online',
-
     activitiesEnabled: true,
 
     activities: [
@@ -35,7 +34,6 @@ const PRESENCE_SETTINGS = {
     ],
 
     rotationIntervalSeconds: 15,
-
     customStatus: '.gg/jurukai'
 };
 
@@ -158,6 +156,7 @@ async function startBot() {
         await initializeHardbanDatabase();
         await initializeTempBanDatabase();
         await initializeAutoRoleDatabase();
+        await initializeGiveawayDatabase();
 
         await loadCommands(client);
         await loadEvents(client);
