@@ -71,7 +71,7 @@ export function createGiveawayEmbed(giveaway) {
     );
 
     return new EmbedBuilder()
-        .setColor(0x5865F2)
+        .setColor(0x303030)
         .setAuthor({
             name: giveaway.guild_name || 'Server',
             iconURL: giveaway.guild_icon_url || undefined
@@ -92,7 +92,7 @@ export function createEndedGiveawayEmbed(giveaway, winners, guild) {
         : 'Nobody entered the giveaway.';
 
     return new EmbedBuilder()
-        .setColor(0x5865F2)
+        .setColor(0x303030)
         .setAuthor({
             name: guild.name,
             iconURL: guild.iconURL({ size: 256 }) || undefined
