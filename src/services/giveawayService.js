@@ -85,20 +85,24 @@ export function createGiveawayEmbed(giveaway) {
         );
 }
 
-export function createEndedGiveawayEmbed(giveaway, winners) {
+
+export function createEndedGiveawayEmbed(giveaway, winners, message.guild) {
     const winnerText = winners.length
         ? winners.map(id => `<@${id}>`).join(', ')
         : 'Nobody entered the giveaway.';
 
     return new EmbedBuilder()
-        .setColor(0x303030)
+        .setColor(0x5865F2)
+        .setAuthor({
+            name: guild.name,
+            iconURL: guild.iconURL({ size: 256 }) || undefined
+        })
         .setTitle(giveaway.prize)
         .setDescription(
             `🎉 **Giveaway ended!**\n` +
             `**Winner(s):** ${winnerText}\n` +
             `**Hosted by:** <@${giveaway.host_id}>`
-        )
-        .setTimestamp();
+        );
 }
 
 // ==========================================
@@ -289,9 +293,10 @@ export async function rerollGiveaway(client, giveaway) {
     await message.edit({
         embeds: [
             createEndedGiveawayEmbed(
-                giveaway,
-                [...previousWinners, ...winners]
-            )
+    giveaway,
+    [...previousWinners, ...winners],
+    message.guild
+)
         ]
     });
 
