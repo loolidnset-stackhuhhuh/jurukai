@@ -88,7 +88,7 @@ export function createEndedGiveawayEmbed(giveaway, winners) {
         : 'Nobody entered the giveaway.';
 
     return new EmbedBuilder()
-        .setColor(0x5865F2)
+        .setColor(0x303030)
         .setTitle(giveaway.prize)
         .setDescription(
             `🎉 **Giveaway ended!**\n` +
