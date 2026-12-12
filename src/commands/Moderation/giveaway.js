@@ -8,7 +8,10 @@ import { getDatabase } from '../../database/connection.js';
 
 import {
     createGiveaway,
-    getGiveaway,
+    deleteGiveaway
+} from '../../database/giveaways.js';
+
+import {
     findGiveaway,
     findLatestActiveGiveaway,
     endGiveaway,
@@ -16,8 +19,6 @@ import {
     parseGiveawayDuration,
     createGiveawayEmbed
 } from '../../services/giveawayService.js';
-
-import { deleteGiveaway } from '../../database/giveaways.js';
 
 const COLOR = 0x5865F2;
 const EMOJI = '🎉';
@@ -53,7 +54,7 @@ async function getTargetGiveaway(guildId, messageId, status) {
         `SELECT *
          FROM giveaways
          WHERE guild_id = $1
-         AND status = $2
+         AND ($2::varchar IS NULL OR status = $2)
          ORDER BY created_at DESC
          LIMIT 1`,
         [guildId, status]
@@ -64,11 +65,8 @@ async function getTargetGiveaway(guildId, messageId, status) {
 
 export default {
     name: 'giveaway',
-
     aliases: ['gaw'],
-
     description: 'Create and manage reaction-based giveaways.',
-
     requiredPermission: PermissionFlagsBits.ManageGuild,
 
     async execute(client, message, args) {
@@ -241,6 +239,7 @@ export default {
                     return message.channel.send({
                         embeds: [
                             responseEmbed(
+                                result?.message ||
                                 'There are no new eligible entrants to reroll.',
                                 0xED4245
                             )
