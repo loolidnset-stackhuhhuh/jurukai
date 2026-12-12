@@ -11,7 +11,7 @@ import {
     finishGiveaway
 } from '../database/giveaways.js';
 
-const GIVEAWAY_COLOR = 0x5865F2;
+const GIVEAWAY_COLOR = 0x303030;
 const GIVEAWAY_EMOJI = '🎉';
 
 let giveawayScheduler = null;
@@ -63,68 +63,38 @@ export function parseGiveawayDuration(input) {
 // GIVEAWAY EMBEDS
 // ==========================================
 
+
 export function createGiveawayEmbed(giveaway) {
     const endTimestamp = Math.floor(
         new Date(giveaway.ends_at).getTime() / 1000
     );
 
     return new EmbedBuilder()
-        .setColor(GIVEAWAY_COLOR)
-        .setTitle('🎉 GIVEAWAY')
+        .setColor(0x303030)
+        .setTitle(giveaway.prize)
         .setDescription(
-            `**Prize:** ${giveaway.prize}\n\n` +
-            `React with ${GIVEAWAY_EMOJI} to enter!`
+            `React with 🎉 to enter the giveaway.\n` +
+            `**Ends:** <t:${endTimestamp}:R> (<t:${endTimestamp}:F>)\n` +
+            `**Winners:** ${giveaway.winner_count}\n` +
+            `**Hosted by:** <@${giveaway.host_id}>`
         )
-        .addFields(
-            {
-                name: 'Winner(s)',
-                value: String(giveaway.winner_count),
-                inline: true
-            },
-            {
-                name: 'Hosted by',
-                value: `<@${giveaway.host_id}>`,
-                inline: true
-            },
-            {
-                name: 'Ends',
-                value: `<t:${endTimestamp}:R>`,
-                inline: true
-            }
-        )
-        .setFooter({
-            text: 'Jurukai Giveaways'
-        })
         .setTimestamp();
 }
+
 
 export function createEndedGiveawayEmbed(giveaway, winners) {
     const winnerText = winners.length
         ? winners.map(id => `<@${id}>`).join(', ')
-        : 'No valid entries.';
+        : 'Nobody entered the giveaway.';
 
     return new EmbedBuilder()
-        .setColor(GIVEAWAY_COLOR)
-        .setTitle('🎉 GIVEAWAY ENDED')
+        .setColor(0x5865F2)
+        .setTitle(giveaway.prize)
         .setDescription(
-            `**Prize:** ${giveaway.prize}\n\n` +
-            `**Winner(s):** ${winnerText}`
+            `🎉 **Giveaway ended!**\n` +
+            `**Winner(s):** ${winnerText}\n` +
+            `**Hosted by:** <@${giveaway.host_id}>`
         )
-        .addFields(
-            {
-                name: 'Hosted by',
-                value: `<@${giveaway.host_id}>`,
-                inline: true
-            },
-            {
-                name: 'Total winners',
-                value: String(winners.length),
-                inline: true
-            }
-        )
-        .setFooter({
-            text: 'Jurukai Giveaways'
-        })
         .setTimestamp();
 }
 
