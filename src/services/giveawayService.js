@@ -86,7 +86,7 @@ export function createGiveawayEmbed(giveaway) {
 }
 
 
-export function createEndedGiveawayEmbed(giveaway, winners, message.guild) {
+export function createEndedGiveawayEmbed(giveaway, winners, guild) {
     const winnerText = winners.length
         ? winners.map(id => `<@${id}>`).join(', ')
         : 'Nobody entered the giveaway.';
