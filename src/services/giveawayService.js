@@ -64,23 +64,26 @@ export function parseGiveawayDuration(input) {
 // ==========================================
 
 
+
 export function createGiveawayEmbed(giveaway) {
     const endTimestamp = Math.floor(
         new Date(giveaway.ends_at).getTime() / 1000
     );
 
     return new EmbedBuilder()
-        .setColor(0x303030)
+        .setColor(0x5865F2)
+        .setAuthor({
+            name: giveaway.guild_name || 'Server',
+            iconURL: giveaway.guild_icon_url || undefined
+        })
         .setTitle(giveaway.prize)
         .setDescription(
             `React with 🎉 to enter the giveaway.\n` +
-            `**Ends:** <t:${endTimestamp}:R> (<t:${endTimestamp}:F>)\n` +
+            `**Ends:** <t:${endTimestamp}:R>\n` +
             `**Winners:** ${giveaway.winner_count}\n` +
             `**Hosted by:** <@${giveaway.host_id}>`
-        )
-        .setTimestamp();
+        );
 }
-
 
 export function createEndedGiveawayEmbed(giveaway, winners) {
     const winnerText = winners.length
