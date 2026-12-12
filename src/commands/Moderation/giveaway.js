@@ -130,13 +130,15 @@ export default {
 
                 const giveawayData = {
                     guild_id: message.guild.id,
+                    guild_name: message.guild.name,
+                    guild_icon_url: message.guild.iconURL({ size: 256 }),
                     channel_id: message.channel.id,
                     host_id: message.author.id,
                     prize,
                     winner_count: winnerCount,
                     ends_at: endsAt
                 };
-
+                
                 const announcement = await message.channel.send({
                     embeds: [
                         createGiveawayEmbed(giveawayData)
