@@ -1,11 +1,23 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
-const APPROVE = '<:approve:1562121487165558947>';
-const WARNING = '<:warning:1562130172004540439>';
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    success: 0x57F287
+};
 
-const SUCCESS_COLOR = 0x282A2E;
-const ERROR_COLOR = 0xED4245;
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>',
+    approve: '<:approve:1562121487165558947>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function getTargetId(input) {
     if (!input) return null;
@@ -14,12 +26,6 @@ function getTargetId(input) {
     if (mention) return mention[1];
 
     return /^\d{17,20}$/.test(input) ? input : null;
-}
-
-function errorEmbed(message) {
-    return new EmbedBuilder()
-        .setColor(ERROR_COLOR)
-        .setDescription(`${WARNING} ${message}`);
 }
 
 export default {
@@ -36,9 +42,12 @@ export default {
         if (!guild || !message.member) return;
 
         if (!args[0]) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('Please mention a user or provide their ID.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Please mention a user or provide their ID.`
+                    )
                 ]
             });
         }
@@ -46,9 +55,12 @@ export default {
         const targetId = getTargetId(args[0]);
 
         if (!targetId) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('Invalid user. Mention a member or provide their ID.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Invalid user. Mention a member or provide their ID.`
+                    )
                 ]
             });
         }
@@ -57,9 +69,12 @@ export default {
             message.author.id !== guild.ownerId &&
             !message.member.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('You need the `Moderate Members` permission.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You need the \`Moderate Members\` permission.`
+                    )
                 ]
             });
         }
@@ -67,22 +82,35 @@ export default {
         const target = await guild.members.fetch(targetId).catch(() => null);
 
         if (!target) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed("I couldn't find that member in this server.")
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I couldn't find that member in this server.`
+                    )
                 ]
             });
         }
 
         if (target.id === message.author.id) {
-            return message.reply({
-                embeds: [errorEmbed('You cannot remove your own timeout.')]
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot remove your own timeout.`
+                    )
+                ]
             });
         }
 
         if (target.id === guild.ownerId || target.id === client.user.id) {
-            return message.reply({
-                embeds: [errorEmbed('You cannot remove this timeout.')]
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot remove this timeout.`
+                    )
+                ]
             });
         }
 
@@ -92,9 +120,12 @@ export default {
             !botMember ||
             !botMember.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('I need the `Moderate Members` permission.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I need the \`Moderate Members\` permission.`
+                    )
                 ]
             });
         }
@@ -102,9 +133,12 @@ export default {
         if (
             target.roles.highest.comparePositionTo(botMember.roles.highest) >= 0
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('I cannot moderate someone with an equal or higher role than mine.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I cannot moderate someone with an equal or higher role than mine.`
+                    )
                 ]
             });
         }
@@ -113,17 +147,23 @@ export default {
             message.author.id !== guild.ownerId &&
             target.roles.highest.comparePositionTo(message.member.roles.highest) >= 0
         ) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('You cannot moderate someone with an equal or higher role.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot moderate someone with an equal or higher role.`
+                    )
                 ]
             });
         }
 
         if (!target.isCommunicationDisabled()) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('That user is not currently timed out.')
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} That user is not currently timed out.`
+                    )
                 ]
             });
         }
@@ -136,15 +176,18 @@ export default {
         } catch (error) {
             console.error('[JURUKAI UNTIME] Error:', error);
 
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    errorEmbed('The timeout could not be removed. Check my permissions and try again.')
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} The timeout could not be removed. Check my permissions and try again.`
+                    )
                 ]
             });
         }
 
         const dmEmbed = new EmbedBuilder()
-            .setColor(SUCCESS_COLOR)
+            .setColor(COLORS.success)
             .setTitle('Your timeout has been removed')
             .setDescription(
                 `Your timeout in **${guild.name}** has been removed.`
@@ -165,14 +208,13 @@ export default {
             console.warn(`[UNTIME] Could not DM ${target.user.tag}.`);
         }
 
-        const successEmbed = new EmbedBuilder()
-            .setColor(SUCCESS_COLOR)
-            .setDescription(
-                `${APPROVE} ${target}: timeout has been removed.`
-            );
-
         return message.channel.send({
-            embeds: [successEmbed]
+            embeds: [
+                responseEmbed(
+                    COLORS.success,
+                    `${EMOJIS.approve} ${target}: timeout has been removed.`
+                )
+            ]
         });
     }
 };
