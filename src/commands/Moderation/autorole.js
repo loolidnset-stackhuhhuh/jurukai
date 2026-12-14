@@ -8,11 +8,15 @@ import {
 
 const APPROVE = '<:approve:1562121487165558947>';
 const WARNING = '<:warning:1562130172004540439>';
+const DENY = '<:deny:1562121610813513871>';
 
-const SUCCESS_COLOR = 0x57F287;
-const WARNING_COLOR = 0xFEE75C;
-const DENY_COLOR = 0xED4245;
-const HELP_COLOR = 0x282A2E;
+const COLORS = {
+    success: 0x57F287,
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    info: 0x303030,
+    help: 0x282A2E
+};
 
 function response(description, color) {
     return new EmbedBuilder()
@@ -22,7 +26,7 @@ function response(description, color) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(HELP_COLOR)
+        .setColor(COLORS.help)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -55,7 +59,7 @@ export default {
                 embeds: [
                     response(
                         `${WARNING} <@${message.author.id}>: You're **missing** the permission: **Manage roles**`,
-                        WARNING_COLOR
+                        COLORS.warning
                     )
                 ]
             });
@@ -78,19 +82,19 @@ export default {
 
             if (!role) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} Please mention a valid role.`, WARNING_COLOR)]
+                    embeds: [response(`${WARNING} Please mention a valid role.`, COLORS.warning)]
                 });
             }
 
             if (role.id === guild.id || role.managed) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} That role cannot be used as an autorole.`, WARNING_COLOR)]
+                    embeds: [response(`${WARNING} That role cannot be used as an autorole.`, COLORS.warning)]
                 });
             }
 
             if (role.position >= guild.members.me.roles.highest.position) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} I cannot assign that role. Move my role above it.`, DENY_COLOR)]
+                    embeds: [response(`${DENY} I cannot assign that role. Move my role above it.`, COLORS.error)]
                 });
             }
 
@@ -99,7 +103,7 @@ export default {
                 role.position >= message.member.roles.highest.position
             ) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} You cannot configure a role equal to or higher than your highest role.`, DENY_COLOR)]
+                    embeds: [response(`${DENY} You cannot configure a role equal to or higher than your highest role.`, COLORS.error)]
                 });
             }
 
@@ -107,7 +111,7 @@ export default {
 
             if (currentRoles.includes(role.id)) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} ${role} is already an autorole.`, WARNING_COLOR)]
+                    embeds: [response(`${WARNING} ${role} is already an autorole.`, COLORS.warning)]
                 });
             }
 
@@ -115,10 +119,7 @@ export default {
 
             return message.channel.send({
                 embeds: [
-                    response(
-                        `${APPROVE} Autorole has been set to <@&${role.id}>`,
-                        SUCCESS_COLOR
-                    )
+                    response(`${APPROVE} Autorole has been set to <@&${role.id}>`, COLORS.success)
                 ],
                 allowedMentions: { roles: [role.id] }
             });
@@ -138,7 +139,7 @@ export default {
 
                 if (!currentRoles.includes(role.id)) {
                     return message.channel.send({
-                        embeds: [response(`${WARNING} ${role} is not an autorole.`, WARNING_COLOR)]
+                        embeds: [response(`${WARNING} ${role} is not an autorole.`, COLORS.warning)]
                     });
                 }
 
@@ -146,10 +147,7 @@ export default {
 
                 return message.channel.send({
                     embeds: [
-                        response(
-                            `${APPROVE} Autorole <@&${role.id}> has been **removed**.`,
-                            SUCCESS_COLOR
-                        )
+                        response(`${APPROVE} Autorole <@&${role.id}> has been **removed**.`, COLORS.success)
                     ]
                 });
             }
@@ -158,7 +156,7 @@ export default {
 
             if (!currentRoles.length) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} No autoroles are currently configured.`, WARNING_COLOR)]
+                    embeds: [response(`${WARNING} No autoroles are currently configured.`, COLORS.warning)]
                 });
             }
 
@@ -166,10 +164,7 @@ export default {
 
             return message.channel.send({
                 embeds: [
-                    response(
-                        `${APPROVE} All autoroles have been **removed**.`,
-                        SUCCESS_COLOR
-                    )
+                    response(`${APPROVE} All autoroles have been **removed**.`, COLORS.success)
                 ]
             });
         }
@@ -179,7 +174,7 @@ export default {
 
             if (!roleIds.length) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} No autoroles are currently configured.`, WARNING_COLOR)]
+                    embeds: [response(`${WARNING} No autoroles are currently configured.`, COLORS.warning)]
                 });
             }
 
@@ -187,13 +182,17 @@ export default {
 
             for (const roleId of roleIds) {
                 const role = await guild.roles.fetch(roleId).catch(() => null);
-
                 if (role) roles.push(role);
             }
 
             if (!roles.length) {
                 return message.channel.send({
-                    embeds: [response(`${WARNING} None of the configured autoroles exist anymore. Use \`,autorole remove\` to clear them.`, WARNING_COLOR)]
+                    embeds: [
+                        response(
+                            `${WARNING} None of the configured autoroles exist anymore. Use \`,autorole remove\` to clear them.`,
+                            COLORS.warning
+                        )
+                    ]
                 });
             }
 
@@ -201,7 +200,7 @@ export default {
                 embeds: [
                     response(
                         `**Current autoroles:**\n${roles.map(role => `• ${role}`).join('\n')}`,
-                        SUCCESS_COLOR
+                        COLORS.info
                     )
                 ],
                 allowedMentions: { parse: [] }
