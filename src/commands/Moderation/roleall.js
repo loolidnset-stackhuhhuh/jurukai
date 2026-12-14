@@ -11,6 +11,10 @@ const DENY_COLOR = 0xED4245;
 const LOADING_COLOR = 0xA9A9A9;
 
 function makeEmbed(description, color) {
+    if (color === DENY_COLOR) {
+        description = description.replace(WARNING, '<:deny:1562121610813513871>');
+    }
+
     return new EmbedBuilder()
         .setColor(color)
         .setDescription(description);
@@ -186,11 +190,12 @@ export default {
             }
 
             const finalColor = failed > 0 ? WARNING_COLOR : SUCCESS_COLOR;
+const finalEmoji = failed > 0 ? WARNING : APPROVE;
 
             await loadingMessage.edit({
                 embeds: [
                     makeEmbed(
-                        `${APPROVE} **Role assignment completed.**\n\n` +
+                        ` ${finalEmoji} **Role assignment completed.**\n\n` +
                         `**Role:** ${role}\n` +
                         `**Successful:** ${succeeded}\n` +
                         `**Failed:** ${failed}\n` +
