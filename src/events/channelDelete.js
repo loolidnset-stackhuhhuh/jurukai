@@ -7,47 +7,54 @@ import {
 } from '../services/loggingService.js';
 
 export default {
-    name: Events.GuildRoleDelete,
+    name: Events.ChannelDelete,
 
-    async execute(role, client) {
-        const guild = role.guild;
+    async execute(channel, client) {
+        if (!channel.guild) return;
 
-        // Log role deletion.
+        const guild = channel.guild;
+
+        // Log channel deletion.
         await sendLog(
             client,
             guild,
             createLogEmbed(
-                'Role Deleted',
-                `A role was deleted: **${role.name}**`,
+                'Channel Deleted',
+                `A channel was deleted: **${channel.name}**`,
                 [
                     {
-                        name: 'Role Name',
-                        value: role.name,
+                        name: 'Channel Name',
+                        value: channel.name,
                         inline: true
                     },
                     {
-                        name: 'Role ID',
-                        value: `\`${role.id}\``,
+                        name: 'Channel ID',
+                        value: `\`${channel.id}\``,
                         inline: true
                     },
                     {
-                        name: 'Color',
-                        value: role.hexColor,
+                        name: 'Type',
+                        value: `${channel.type}`,
+                        inline: true
+                    },
+                    {
+                        name: 'Previous Category',
+                        value: channel.parent?.name || 'No category',
                         inline: true
                     }
                 ]
             )
         );
 
-        // Preserve Anti-Nuke detection.
+        // Preserve Anti-Nuke channel deletion detection.
         try {
             const auditLogs = await guild.fetchAuditLogs({
-                type: AuditLogEvent.RoleDelete,
-                limit: 5,
+                type: AuditLogEvent.ChannelDelete,
+                limit: 5
             });
 
             const entry = auditLogs.entries.find(entry =>
-                entry.target?.id === role.id &&
+                entry.target?.id === channel.id &&
                 Date.now() - entry.createdTimestamp < 15000
             );
 
@@ -56,15 +63,15 @@ export default {
             await checkAntiNuke({
                 guild,
                 executor: entry.executor,
-                action: 'roleDelete',
-                auditAction: AuditLogEvent.RoleDelete,
+                action: 'channelDelete',
+                auditAction: AuditLogEvent.ChannelDelete
             });
 
         } catch (error) {
             console.error(
-                '[ALTARE ANTINUKE] Role deletion detection failed:',
+                '[ALTARE ANTINUKE] Channel deletion detection failed:',
                 error
             );
         }
-    },
+    }
 };
