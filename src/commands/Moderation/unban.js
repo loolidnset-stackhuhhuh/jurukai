@@ -5,7 +5,23 @@ import {
     removeHardban
 } from '../../database/hardban.js';
 
-const APPROVE_COLOR = 0x57F287;
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    success: 0x57F287,
+    dashboard: 0x282A2E
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function getUserId(input) {
     if (!input) return null;
@@ -18,7 +34,7 @@ function getUserId(input) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -51,23 +67,28 @@ export default {
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
-            return message.reply('Invalid user mention or ID.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Please provide a valid user mention or ID.`
+                    )
+                ]
+            });
         }
 
         try {
-            const hardbanned = await isHardbanned(
-                guild.id,
-                targetId
-            );
+            const hardbanned = await isHardbanned(guild.id, targetId);
 
             if (hardbanned && message.author.id !== guild.ownerId) {
-                const embed = new EmbedBuilder()
-                    .setColor(0xF9E838)
-                    .setDescription(
-                        '<:warning:1562130172004540439> only the **server owner** can unban this user.'
-                    );
-
-                return message.channel.send({ embeds: [embed] });
+                return message.channel.send({
+                    embeds: [
+                        responseEmbed(
+                            COLORS.warning,
+                            `${EMOJIS.warning} Only the **server owner** can unban this user.`
+                        )
+                    ]
+                });
             }
 
             const targetUser = await client.users.fetch(targetId).catch(() => null);
@@ -84,7 +105,7 @@ export default {
 
             if (targetUser) {
                 const dmEmbed = new EmbedBuilder()
-                    .setColor(APPROVE_COLOR)
+                    .setColor(COLORS.success)
                     .setTitle('Unbanned')
                     .setDescription(
                         `You have been unbanned in **${guild.name}**.`
@@ -114,9 +135,14 @@ export default {
         } catch (error) {
             console.error('[UNBAN] Error:', error);
 
-            return message.reply(
-                'I could not unban that user. Check the user ID and my permissions.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} I could not unban that user. Check the user ID and my permissions.`
+                    )
+                ]
+            });
         }
     }
 };
