@@ -4,6 +4,7 @@ import { botConfig } from '../config/bot.js';
 import { getCommand } from '../handlers/commandHandler.js';
 import { checkCommandPermission } from '../services/commandPermissions.js';
 
+const cooldowns = new Map();
 const COLORS = {
     warning: 0xFEE75C,
     error: 0xED4245,
