@@ -1,4 +1,5 @@
 
+
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -12,7 +13,7 @@ const WARNING = '<:warning:1562130172004540439>';
 
 function makeEmbed(description) {
     return new EmbedBuilder()
-        .setColor(0xFEE75C)
+        .setColor(COLOR)
         .setDescription(description);
 }
 
@@ -37,13 +38,12 @@ export default {
             PermissionFlagsBits.ViewChannel,
             PermissionFlagsBits.SendMessages
         ])) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
                     makeEmbed(
                         `${WARNING} I need **Manage Channels**, **View Channel**, and **Send Messages** permissions.`
                     )
-                ],
-                allowedMentions: { repliedUser: false }
+                ]
             });
         }
 
