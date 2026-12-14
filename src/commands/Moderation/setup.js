@@ -38,17 +38,14 @@ export default {
 
     async execute(client, message) {
         const guild = message.guild;
-
         if (!guild) return;
 
         const loadingMessage = await message.channel.send({
-            embeds: [
-                createEmbed(COLORS.loading, EMOJIS.loading)
-            ]
+            embeds: [createEmbed(COLORS.loading, EMOJIS.loading)]
         });
 
-        const showWarning = async (description) => {
-            return loadingMessage.edit({
+        const showWarning = async description =>
+            loadingMessage.edit({
                 embeds: [
                     createEmbed(
                         COLORS.warning,
@@ -56,10 +53,9 @@ export default {
                     )
                 ]
             });
-        };
 
-        const showError = async (description) => {
-            return loadingMessage.edit({
+        const showError = async description =>
+            loadingMessage.edit({
                 embeds: [
                     createEmbed(
                         COLORS.error,
@@ -67,14 +63,9 @@ export default {
                     )
                 ]
             });
-        };
 
         try {
-            if (
-                !message.member.permissions.has(
-                    PermissionFlagsBits.ManageGuild
-                )
-            ) {
+            if (!message.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
                 return showWarning(
                     'You need **Manage Server** to use this command.'
                 );
@@ -82,12 +73,10 @@ export default {
 
             const botMember = await guild.members.fetchMe();
 
-            if (
-                !botMember.permissions.has([
-                    PermissionFlagsBits.ManageRoles,
-                    PermissionFlagsBits.ManageChannels
-                ])
-            ) {
+            if (!botMember.permissions.has([
+                PermissionFlagsBits.ManageRoles,
+                PermissionFlagsBits.ManageChannels
+            ])) {
                 return showWarning(
                     'Jurukai needs **Manage Roles** and **Manage Channels**.'
                 );
@@ -98,7 +87,6 @@ export default {
 
             const existing = await getServerSetup(guild.id);
 
-            // Find or create the Jailed role.
             let jailRole = existing?.jail_role_id
                 ? guild.roles.cache.get(existing.jail_role_id)
                 : null;
@@ -118,31 +106,18 @@ export default {
                 });
             }
 
-            if (
-                jailRole.position >= botMember.roles.highest.position
-            ) {
+            if (jailRole.position >= botMember.roles.highest.position) {
                 return showWarning(
                     "Move Jurukai's highest role above the **Jailed** role, then run setup again."
                 );
             }
 
-            // Find or create the Jurukai Logs category.
-            let logsCategory = guild.channels.cache.find(
-                channel =>
-                    channel.type === ChannelType.GuildCategory &&
-                    channel.name.toLowerCase() === 'jurukai logs'
-            );
-
             const staffRoles = guild.roles.cache
                 .filter(role =>
                     role.id !== guild.roles.everyone.id &&
                     (
-                        role.permissions.has(
-                            PermissionFlagsBits.Administrator
-                        ) ||
-                        role.permissions.has(
-                            PermissionFlagsBits.ManageGuild
-                        )
+                        role.permissions.has(PermissionFlagsBits.Administrator) ||
+                        role.permissions.has(PermissionFlagsBits.ManageGuild)
                     )
                 )
                 .map(role => ({
@@ -174,6 +149,12 @@ export default {
                 ...staffRoles
             ];
 
+            let logsCategory = guild.channels.cache.find(
+                channel =>
+                    channel.type === ChannelType.GuildCategory &&
+                    channel.name.toLowerCase() === 'jurukai logs'
+            );
+
             if (!logsCategory) {
                 logsCategory = await guild.channels.create({
                     name: 'Jurukai Logs',
@@ -188,15 +169,11 @@ export default {
                 );
             }
 
-            // Find existing channels or create them.
             let jailChannel = existing?.jail_channel_id
                 ? guild.channels.cache.get(existing.jail_channel_id)
                 : null;
 
-            if (
-                !jailChannel ||
-                jailChannel.type !== ChannelType.GuildText
-            ) {
+            if (!jailChannel || jailChannel.type !== ChannelType.GuildText) {
                 jailChannel = guild.channels.cache.find(
                     channel =>
                         channel.type === ChannelType.GuildText &&
@@ -208,10 +185,7 @@ export default {
                 ? guild.channels.cache.get(existing.logs_channel_id)
                 : null;
 
-            if (
-                !logsChannel ||
-                logsChannel.type !== ChannelType.GuildText
-            ) {
+            if (!logsChannel || logsChannel.type !== ChannelType.GuildText) {
                 logsChannel = guild.channels.cache.find(
                     channel =>
                         channel.type === ChannelType.GuildText &&
@@ -219,7 +193,6 @@ export default {
                 );
             }
 
-            // Create missing channels inside the category.
             if (!jailChannel) {
                 jailChannel = await guild.channels.create({
                     name: 'jail',
@@ -238,7 +211,6 @@ export default {
                 });
             }
 
-            // Move existing channels into Jurukai Logs.
             if (jailChannel.parentId !== logsCategory.id) {
                 await jailChannel.setParent(logsCategory.id, {
                     lockPermissions: false,
@@ -253,7 +225,6 @@ export default {
                 });
             }
 
-            // Configure the jail channel.
             await jailChannel.permissionOverwrites.set([
                 {
                     id: guild.roles.everyone.id,
@@ -286,7 +257,6 @@ export default {
                 }))
             ], 'Configure Jurukai jail channel');
 
-            // Configure the private logs channel.
             await logsChannel.permissionOverwrites.set([
                 {
                     id: guild.roles.everyone.id,
@@ -307,7 +277,7 @@ export default {
                 ...staffRoles
             ], 'Configure Jurukai logs channel');
 
-            // Hide all other channels from the Jailed role.
+            // Hide supported channels from the Jailed role.
             for (const channel of guild.channels.cache.values()) {
                 if (
                     channel.id === logsCategory.id ||
@@ -317,18 +287,29 @@ export default {
                     continue;
                 }
 
-                await channel.permissionOverwrites.edit(
-                    jailRole.id,
-                    {
-                        ViewChannel: false
-                    },
-                    {
-                        reason: 'Configure Jurukai jail restrictions'
-                    }
-                );
+                // Some channel types do not support permission overwrites.
+                if (typeof channel.permissionOverwrites?.edit !== 'function') {
+                    continue;
+                }
+
+                try {
+                    await channel.permissionOverwrites.edit(
+                        jailRole.id,
+                        {
+                            ViewChannel: false
+                        },
+                        {
+                            reason: 'Configure Jurukai jail restrictions'
+                        }
+                    );
+                } catch (error) {
+                    console.error(
+                        `[JURUKAI SETUP] Could not restrict channel ${channel.id}:`,
+                        error
+                    );
+                }
             }
 
-            // Save the setup IDs.
             await saveServerSetup(guild.id, {
                 jailRoleId: jailRole.id,
                 jailChannelId: jailChannel.id,
@@ -345,8 +326,7 @@ export default {
                         .addFields(
                             {
                                 name: 'Category',
-                                value: `${logsCategory}`,
-                                inline: false
+                                value: `${logsCategory}`
                             },
                             {
                                 name: 'Jail Role',
@@ -371,7 +351,7 @@ export default {
             console.error('[JURUKAI SETUP] Error:', error);
 
             return showError(
-                'Setup could not be completed. Check Jurukai’s role hierarchy and channel permissions, then try again.'
+                'Setup could not be completed. Check the error in your console.'
             );
         }
     }
