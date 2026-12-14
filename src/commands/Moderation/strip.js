@@ -28,8 +28,20 @@ const MANAGEMENT_PERMISSIONS = [
 const COLORS = {
     success: 0x57F287,
     warning: 0xFEE75C,
-    deny: 0xED4245
+    error: 0xED4245
 };
+
+const EMOJIS = {
+    approve: '<:approve:1562121487165558947>',
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function hasManagementPermissions(role) {
     return MANAGEMENT_PERMISSIONS.some(permission =>
@@ -54,13 +66,12 @@ export default {
         );
 
         if (!isOwner && !hasPermission) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            `<:warning:1562130172004540439> @${message.author.username}: You're **missing** the permission: \`ManageRoles\``
-                        )
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} <@${message.author.id}>: You're **missing** the permission: \`ManageRoles\``
+                    )
                 ]
             });
         }
@@ -70,13 +81,12 @@ export default {
             args[0]?.replace(/[<@!>]/g, '');
 
         if (!targetId || !/^\d{17,20}$/.test(targetId)) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.warning)
-                        .setDescription(
-                            '<:warning:1562130172004540439> Please mention a member or provide their user ID.'
-                        )
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Please mention a member or provide their user ID.`
+                    )
                 ]
             });
         }
@@ -86,39 +96,36 @@ export default {
         try {
             target = await guild.members.fetch(targetId);
         } catch {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> I couldn’t find that server member.'
-                        )
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I couldn't find that server member.`
+                    )
                 ]
             });
         }
 
         if (target.id === guild.ownerId || target.id === client.user.id) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> That member cannot be stripped.'
-                        )
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} That member cannot be stripped.`
+                    )
                 ]
             });
         }
 
         const botMember = guild.members.me;
 
-        if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles)) {
-            return message.reply({
+        if (!botMember?.permissions.has(PermissionsBitField.Flags.ManageRoles)) {
+            return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.deny)
-                        .setDescription(
-                            '<:deny:1562121610813513871> I need the **Manage Roles** permission to do this.'
-                        )
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} I need the **Manage Roles** permission to do this.`
+                    )
                 ]
             });
         }
@@ -131,13 +138,12 @@ export default {
         );
 
         if (matchingRoles.size === 0) {
-            return message.reply({
+            return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.warning)
-                        .setDescription(
-                            `<:warning:1562130172004540439> ${target} doesn't have any roles with server-management or moderation permissions.`
-                        )
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} ${target} doesn't have any roles with server-management or moderation permissions.`
+                    )
                 ]
             });
         }
@@ -162,23 +168,25 @@ export default {
                     `Role strip requested by ${message.author.tag}`
                 );
                 removed.push(role.name);
-            } catch {
+            } catch (error) {
+                console.error(`[STRIP] Could not remove role ${role.name}:`, error);
                 skipped.push(role.name);
             }
         }
 
         const description = [
-            `<:approve:1562121487165558947> Removed **${removed.length}** management/moderation role(s) from ${target}.`,
+            `${EMOJIS.approve} Removed **${removed.length}** management/moderation role(s) from ${target}.`,
             skipped.length
-                ? `\n<:warning:1562130172004540439> Couldn't remove **${skipped.length}** role(s) because of role hierarchy or Discord restrictions:\n${skipped.slice(0, 10).map(name => `\`${name}\``).join(', ')}`
+                ? `${EMOJIS.warning} Couldn't remove **${skipped.length}** role(s) because of role hierarchy or Discord restrictions:\n${skipped.slice(0, 10).map(name => `\`${name}\``).join(', ')}`
                 : null
-        ].filter(Boolean).join('\n');
+        ].filter(Boolean).join('\n\n');
 
-        return message.reply({
+        return message.channel.send({
             embeds: [
-                new EmbedBuilder()
-                    .setColor(removed.length ? COLORS.success : COLORS.warning)
-                    .setDescription(description)
+                responseEmbed(
+                    removed.length ? COLORS.success : COLORS.warning,
+                    description
+                )
             ],
             allowedMentions: { parse: [] }
         });
