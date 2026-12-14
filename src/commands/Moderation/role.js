@@ -10,7 +10,16 @@ const DENY_COLOR = 0xED4245;
 const HELP_COLOR = 0x282A2E;
 
 function response(description, color) {
-    return new EmbedBuilder().setColor(color).setDescription(description);
+    if (color === DENY_COLOR) {
+        description = description.replace(
+            '<:warning:1562130172004540439>',
+            '<:deny:1562121610813513871>'
+        );
+    }
+
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
 }
 
 function normalize(value) {
