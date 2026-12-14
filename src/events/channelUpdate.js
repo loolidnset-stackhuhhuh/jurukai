@@ -12,6 +12,40 @@ import {
     createLogEmbed
 } from '../services/loggingService.js';
 
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function getOverwriteModerator(guild, channelId, targetId) {
+    try {
+        const logs = await guild.fetchAuditLogs({
+            type: AuditLogEvent.ChannelOverwriteUpdate,
+            limit: 10
+        });
+
+        const entry = logs.entries.find(entry =>
+            Date.now() - entry.createdTimestamp < 15000 &&
+            (
+                entry.extra?.channel?.id === channelId ||
+                (
+                    entry.target?.id === targetId &&
+                    entry.extra?.channel?.id === channelId
+                )
+            )
+        );
+
+        return entry || null;
+    } catch {
+        return null;
+    }
+}
+
+function isLocked(channel, permission) {
+    const overwrite = channel.permissionOverwrites?.cache.get(
+        channel.guild.id
+    );
+
+    return overwrite?.deny.has(permission) || false;
+}
+
 export default {
     name: Events.ChannelUpdate,
 
@@ -21,6 +55,7 @@ export default {
         const guild = newChannel.guild;
         const changes = [];
 
+        // Channel name.
         if (oldChannel.name !== newChannel.name) {
             changes.push({
                 name: 'Name',
@@ -28,6 +63,7 @@ export default {
             });
         }
 
+        // Channel topic.
         if (oldChannel.topic !== newChannel.topic) {
             changes.push({
                 name: 'Topic',
@@ -35,6 +71,7 @@ export default {
             });
         }
 
+        // Category.
         if (oldChannel.parentId !== newChannel.parentId) {
             changes.push({
                 name: 'Category',
@@ -42,6 +79,7 @@ export default {
             });
         }
 
+        // Slowmode.
         if (
             'rateLimitPerUser' in oldChannel &&
             oldChannel.rateLimitPerUser !== newChannel.rateLimitPerUser
@@ -52,6 +90,68 @@ export default {
             });
         }
 
+        // Detect text-channel and voice-channel locks.
+        const isVoiceChannel =
+            oldChannel.isVoiceBased?.() ||
+            newChannel.isVoiceBased?.();
+
+        const lockPermission = isVoiceChannel
+            ? PermissionsBitField.Flags.Connect
+            : PermissionsBitField.Flags.SendMessages;
+
+        const wasLocked = isLocked(oldChannel, lockPermission);
+        const isNowLocked = isLocked(newChannel, lockPermission);
+
+        if (wasLocked !== isNowLocked) {
+            await wait(1000);
+
+            const everyoneOverwrite =
+                newChannel.permissionOverwrites.cache.get(guild.id);
+
+            const entry = await getOverwriteModerator(
+                guild,
+                newChannel.id,
+                everyoneOverwrite?.id || guild.id
+            );
+
+            const action = isVoiceChannel
+                ? (isNowLocked ? 'Voice Channel Locked' : 'Voice Channel Unlocked')
+                : (isNowLocked ? 'Text Channel Locked' : 'Text Channel Unlocked');
+
+            await sendLog(
+                client,
+                guild,
+                createLogEmbed(
+                    action,
+                    `${newChannel} was ${isNowLocked ? 'locked' : 'unlocked'}.`,
+                    [
+                        {
+                            name: 'Channel',
+                            value: `${newChannel.name}\n\`${newChannel.id}\``,
+                            inline: true
+                        },
+                        {
+                            name: 'Moderator',
+                            value: entry?.executor
+                                ? `${entry.executor.tag}\n\`${entry.executor.id}\``
+                                : 'Unknown',
+                            inline: true
+                        },
+                        {
+                            name: 'Action',
+                            value: isNowLocked ? 'Locked' : 'Unlocked',
+                            inline: true
+                        },
+                        {
+                            name: 'Reason',
+                            value: entry?.reason || 'No reason provided'
+                        }
+                    ]
+                )
+            );
+        }
+
+        // Other permission overwrite changes.
         if (
             oldChannel.permissionOverwrites?.cache &&
             newChannel.permissionOverwrites?.cache
@@ -91,6 +191,7 @@ export default {
             }
         }
 
+        // General channel changes.
         if (changes.length) {
             await sendLog(
                 client,
@@ -109,12 +210,12 @@ export default {
                             value: change.value.slice(0, 1000),
                             inline: false
                         }))
-                    ]
+                    ].slice(0, 25)
                 )
             );
         }
 
-        // Preserve Anti-Nuke permission-change detection.
+        // Preserve existing Anti-Nuke permission detection.
         try {
             if (
                 !oldChannel.permissionOverwrites?.cache ||
@@ -124,7 +225,8 @@ export default {
             let dangerousPermissionAdded = false;
 
             for (const [id, newOverwrite] of newChannel.permissionOverwrites.cache) {
-                const oldOverwrite = oldChannel.permissionOverwrites.cache.get(id);
+                const oldOverwrite =
+                    oldChannel.permissionOverwrites.cache.get(id);
 
                 const oldAllow = oldOverwrite?.allow.bitfield ?? 0n;
                 const newAllow = newOverwrite.allow.bitfield;
