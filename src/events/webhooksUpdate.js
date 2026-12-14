@@ -1,21 +1,29 @@
 
 import { Events, AuditLogEvent } from 'discord.js';
+
 import { checkAntiNuke } from '../services/antinukeService.js';
+
+import {
+    sendLog,
+    createLogEmbed
+} from '../services/loggingService.js';
 
 const WEBHOOK_ACTIONS = [
     {
         type: AuditLogEvent.WebhookCreate,
-        name: 'Webhook Creation'
+        title: 'Webhook Created'
     },
     {
         type: AuditLogEvent.WebhookDelete,
-        name: 'Webhook Deletion'
+        title: 'Webhook Deleted'
     },
     {
         type: AuditLogEvent.WebhookUpdate,
-        name: 'Webhook Modification'
+        title: 'Webhook Updated'
     }
 ];
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export default {
     name: Events.WebhooksUpdate,
@@ -26,12 +34,14 @@ export default {
         const guild = channel.guild;
 
         try {
+            await wait(1000);
+
             const results = await Promise.all(
                 WEBHOOK_ACTIONS.map(async action => {
                     try {
                         const logs = await guild.fetchAuditLogs({
                             type: action.type,
-                            limit: 5
+                            limit: 10
                         });
 
                         return logs.entries
@@ -47,7 +57,7 @@ export default {
 
                     } catch (error) {
                         console.error(
-                            `[ALTARE ANTINUKE] Failed to fetch ${action.name} audit logs:`,
+                            `[JURUKAI LOGGING] Failed to fetch ${action.title} audit logs:`,
                             error
                         );
 
@@ -59,29 +69,65 @@ export default {
             const matches = results
                 .flat()
                 .sort((a, b) =>
-                    b.entry.createdTimestamp -
-                    a.entry.createdTimestamp
+                    b.entry.createdTimestamp - a.entry.createdTimestamp
                 );
 
-            // Only process the newest matching audit entry.
-            const detected = matches[0];
+            if (!matches.length) return;
 
-            if (!detected) return;
+            // Process each matching audit entry once.
+            for (const detected of matches) {
+                const { entry, action } = detected;
 
-            await checkAntiNuke({
-                guild,
-                executor: detected.entry.executor,
-                action: 'webhook',
-                auditAction: detected.action.type
-            });
+                const webhookName =
+                    entry.changes?.find(change => change.key === 'name')?.new ||
+                    entry.target?.name ||
+                    'Unknown';
 
-            console.log(
-                `[ALTARE ANTINUKE] ${detected.action.name} detected in ${guild.name}.`
-            );
+                await sendLog(
+                    client,
+                    guild,
+                    createLogEmbed(
+                        action.title,
+                        `A webhook was ${action.title.toLowerCase().replace('webhook ', '')} in **${channel.name}**.`,
+                        [
+                            {
+                                name: 'Webhook',
+                                value: `${webhookName}\n\`${entry.target?.id || 'Unknown ID'}\``,
+                                inline: true
+                            },
+                            {
+                                name: 'Channel',
+                                value: `${channel.name}\n\`${channel.id}\``,
+                                inline: true
+                            },
+                            {
+                                name: 'Moderator',
+                                value: `${entry.executor.tag}\n\`${entry.executor.id}\``,
+                                inline: true
+                            },
+                            {
+                                name: 'Reason',
+                                value: entry.reason || 'No reason provided'
+                            }
+                        ]
+                    )
+                );
+
+                await checkAntiNuke({
+                    guild,
+                    executor: entry.executor,
+                    action: 'webhook',
+                    auditAction: action.type
+                });
+
+                console.log(
+                    `[JURUKAI LOGGING] ${action.title} detected in ${guild.name}.`
+                );
+            }
 
         } catch (error) {
             console.error(
-                '[ALTARE ANTINUKE] Webhook detection failed:',
+                '[JURUKAI LOGGING] Webhook logging failed:',
                 error
             );
         }
