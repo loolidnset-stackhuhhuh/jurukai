@@ -17,6 +17,7 @@ import { initializeHardbanDatabase } from './database/hardban.js';
 import { initializeTempBanDatabase } from './database/tempban.js';
 import { initializeAutoRoleDatabase } from './database/autorole.js';
 import { initializeGiveawayDatabase } from './database/giveaways.js';
+import { initializeServerSetupDatabase } from './database/serverSetup.js';
 
 import { startGiveawayScheduler } from './services/giveawayService.js';
 
@@ -160,6 +161,7 @@ async function startBot() {
         await initializeTempBanDatabase();
         await initializeAutoRoleDatabase();
         await initializeGiveawayDatabase();
+        await initializeServerSetupDatabase();
 
         await loadCommands(client);
         await loadEvents(client);
