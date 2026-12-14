@@ -2,7 +2,22 @@
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { addHardban } from '../../database/hardban.js';
 
-const DENY_COLOR = 0xED4245;
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    dashboard: 0x282A2E
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function getUserId(input) {
     if (!input) return null;
@@ -15,7 +30,7 @@ function getUserId(input) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -48,15 +63,36 @@ export default {
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
-            return message.reply('Invalid user mention or ID.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Please provide a valid user mention or ID.`
+                    )
+                ]
+            });
         }
 
         if (targetId === message.author.id) {
-            return message.reply('You cannot hardban yourself.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot hardban yourself.`
+                    )
+                ]
+            });
         }
 
         if (targetId === guild.ownerId) {
-            return message.reply('You cannot hardban the server owner.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot hardban the server owner.`
+                    )
+                ]
+            });
         }
 
         const reason = args.slice(1).join(' ') || 'No reason provided.';
@@ -77,7 +113,7 @@ export default {
 
             if (targetUser) {
                 const dmEmbed = new EmbedBuilder()
-                    .setColor(DENY_COLOR)
+                    .setColor(COLORS.error)
                     .setTitle('Hardbanned')
                     .setDescription(
                         `You have been permanently banned in **${guild.name}**. Only the server owner can remove this ban.`
@@ -110,9 +146,14 @@ export default {
         } catch (error) {
             console.error('[HARDBAN] Error:', error);
 
-            return message.reply(
-                'I could not hardban that user. Check my permissions and role position.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} I could not hardban that user. Check my permissions and role position.`
+                    )
+                ]
+            });
         }
     }
 };
