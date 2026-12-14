@@ -1,17 +1,48 @@
 
 import { Events, AuditLogEvent } from 'discord.js';
 import { checkAntiNuke } from '../services/antinukeService.js';
+import {
+    sendLog,
+    createLogEmbed
+} from '../services/loggingService.js';
 
 export default {
     name: Events.GuildMemberAdd,
 
     async execute(member, client) {
-        if (!member.user.bot) return;
-
         const guild = member.guild;
 
+        // Log every member joining.
+        await sendLog(
+            client,
+            guild,
+            createLogEmbed(
+                'Member Joined',
+                `${member.user} joined the server.`,
+                [
+                    {
+                        name: 'User',
+                        value: `${member.user.tag}\n\`${member.id}\``,
+                        inline: true
+                    },
+                    {
+                        name: 'Account Created',
+                        value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:F>`,
+                        inline: true
+                    },
+                    {
+                        name: 'Member Count',
+                        value: `${guild.memberCount}`,
+                        inline: true
+                    }
+                ]
+            )
+        );
+
+        // Preserve existing Anti-Nuke bot-add detection.
+        if (!member.user.bot) return;
+
         try {
-            // Give Discord a moment to publish the audit log entry.
             await new Promise(resolve => setTimeout(resolve, 1000));
 
             const auditLogs = await guild.fetchAuditLogs({
