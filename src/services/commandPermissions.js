@@ -3,12 +3,12 @@ import { PermissionFlagsBits } from 'discord.js';
 import { getDatabase } from '../database/connection.js';
 import { permissionConfig } from '../config/permissions.js';
 
-const WARNING = '<:warning:1562130172004540439>';
-
 const permissionNames = Object.fromEntries(
     Object.entries(PermissionFlagsBits).map(([name, value]) => [
         value,
-        name.toLowerCase().replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
+        name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
+            .replace(/^_/, '')
+            .toLowerCase()
     ])
 );
 
@@ -65,7 +65,8 @@ export async function checkCommandPermission(message, command) {
 
     const deny = permission => ({
         allowed: false,
-        message: `${WARNING} ${user}: You're **missing** the permission: \`${permission}\``
+        type: 'warning',
+        message: `${user}: You're **missing** the permission: \`${permission}\``
     });
 
     if (message.author.id === message.guild.ownerId) {
@@ -74,14 +75,17 @@ export async function checkCommandPermission(message, command) {
 
     if (command.requiredPermission) {
         const required = command.requiredPermission;
+
         const permissionKey =
             permissionNames[required] ??
-            (typeof required === 'string' ? required.toLowerCase() : null);
+            (typeof required === 'string'
+                ? required.toLowerCase()
+                : 'required_permission');
 
         const hasPermission = message.member.permissions.has(required);
 
         if (!hasPermission) {
-            return deny(permissionKey ?? 'required_permission');
+            return deny(permissionKey);
         }
     }
 
@@ -99,11 +103,12 @@ export async function checkCommandPermission(message, command) {
             command.name
         );
     } catch (error) {
-        console.error('[JURUMI] Permission lookup failed:', error);
+        console.error('[JURUKAI] Permission lookup failed:', error);
 
         return {
             allowed: false,
-            message: 'Jurumi could not check command permissions because the database is unavailable.'
+            type: 'error',
+            message: 'Jurukai could not check command permissions because the database is unavailable.'
         };
     }
 
