@@ -1,7 +1,16 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
-const DENY_COLOR = 0xED4245;
+const COLORS = {
+    dashboard: 0x282A2E,
+    warning: 0xFEE75C,
+    error: 0xED4245
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
 
 function getUserId(input) {
     if (!input) return null;
@@ -12,15 +21,15 @@ function getUserId(input) {
     return /^\d{17,20}$/.test(input) ? input : null;
 }
 
-function buildEmbed(description) {
+function buildEmbed(color, description) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(color)
         .setDescription(description);
 }
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -56,25 +65,34 @@ export default {
 
         if (!targetId) {
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> Usage: `,softban @user [reason]`'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Usage: \`,softban @user [reason]\``
+                    )
+                ]
             });
         }
 
         if (targetId === message.author.id) {
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> You cannot softban yourself.'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot softban yourself.`
+                    )
+                ]
             });
         }
 
         if (targetId === guild.ownerId) {
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> You cannot softban the server owner.'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot softban the server owner.`
+                    )
+                ]
             });
         }
 
@@ -82,9 +100,12 @@ export default {
 
         if (!target) {
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> That user must be in the server to be softbanned.'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} That user must be in the server to be softbanned.`
+                    )
+                ]
             });
         }
 
@@ -93,17 +114,23 @@ export default {
             message.member.roles.highest.comparePositionTo(target.roles.highest) <= 0
         ) {
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> You cannot softban someone with an equal or higher role.'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot softban someone with an equal or higher role.`
+                    )
+                ]
             });
         }
 
         if (!target.bannable) {
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> I cannot softban that user. Check my permissions and **role** position.'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I cannot softban that user. Check my permissions and **role** position.`
+                    )
+                ]
             });
         }
 
@@ -111,9 +138,11 @@ export default {
 
         try {
             const dmEmbed = new EmbedBuilder()
-                .setColor(DENY_COLOR)
+                .setColor(COLORS.error)
                 .setTitle('Softbanned')
-                .setDescription(`You have been softbanned from **${guild.name}**. Your recent messages were deleted.`)
+                .setDescription(
+                    `You have been softbanned from **${guild.name}**. Your recent messages were deleted.`
+                )
                 .setThumbnail(guild.iconURL({ size: 256 }) || null)
                 .addFields(
                     { name: 'Moderator', value: message.author.tag, inline: false },
@@ -142,9 +171,12 @@ export default {
             console.error('[JURUKAI SOFTBAN] Error:', error);
 
             return message.channel.send({
-                embeds: [buildEmbed(
-                    '<:warning:1562130172004540439> The softban could not be completed.'
-                )]
+                embeds: [
+                    buildEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} The softban could not be completed.`
+                    )
+                ]
             });
         }
     }
