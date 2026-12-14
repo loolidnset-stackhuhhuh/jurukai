@@ -1,7 +1,22 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
-const DENY_COLOR = 0xED4245;
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    dashboard: 0x282A2E
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function getUserId(input) {
     if (!input) return null;
@@ -14,7 +29,7 @@ function getUserId(input) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -47,21 +62,36 @@ export default {
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
-            return message.reply(
-                '<:warning:1562130172004540439> Usage: `,ban @user [reason]`'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Usage: \`,ban @user [reason]\``
+                    )
+                ]
+            });
         }
 
         if (targetId === message.author.id) {
-            return message.reply(
-                '<:warning:1562130172004540439> You cannot ban yourself.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot ban yourself.`
+                    )
+                ]
+            });
         }
 
         if (targetId === guild.ownerId) {
-            return message.reply(
-                '<:warning:1562130172004540439> You cannot ban the server owner.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot ban the server owner.`
+                    )
+                ]
+            });
         }
 
         const target = await guild.members.fetch(targetId).catch(() => null);
@@ -71,15 +101,25 @@ export default {
             message.author.id !== guild.ownerId &&
             message.member.roles.highest.comparePositionTo(target.roles.highest) <= 0
         ) {
-            return message.reply(
-                '<:warning:1562130172004540439> You cannot ban someone with an equal or higher role.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot ban someone with an equal or higher role.`
+                    )
+                ]
+            });
         }
 
         if (target && !target.bannable) {
-            return message.reply(
-                '<:warning:1562130172004540439> I cannot ban that user. Check my permissions and role position.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I cannot ban that user. Check my permissions and role position.`
+                    )
+                ]
+            });
         }
 
         const reason = args.slice(1).join(' ') || 'No reason provided';
@@ -93,7 +133,7 @@ export default {
 
             if (targetUser) {
                 const dmEmbed = new EmbedBuilder()
-                    .setColor(DENY_COLOR)
+                    .setColor(COLORS.error)
                     .setTitle('Banned')
                     .setDescription(
                         `You have been banned in **${guild.name}**.`
@@ -128,9 +168,14 @@ export default {
         } catch (error) {
             console.error('[JURUKAI BAN] Error:', error);
 
-            return message.reply(
-                '<:warning:1562130172004540439> The ban could not be completed.'
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} The ban could not be completed.`
+                    )
+                ]
+            });
         }
     }
 };
