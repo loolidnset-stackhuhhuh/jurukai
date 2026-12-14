@@ -1,70 +1,185 @@
 
-import { Events, AuditLogEvent } from 'discord.js';
+import {
+    Events,
+    AuditLogEvent,
+    PermissionsBitField
+} from 'discord.js';
+
 import { checkAntiNuke } from '../services/antinukeService.js';
+
+import {
+    sendLog,
+    createLogEmbed
+} from '../services/loggingService.js';
 
 export default {
     name: Events.ChannelUpdate,
 
-    async execute(oldChannel, newChannel) {
+    async execute(oldChannel, newChannel, client) {
         if (!newChannel.guild) return;
 
         const guild = newChannel.guild;
+        const changes = [];
 
-        try {
+        if (oldChannel.name !== newChannel.name) {
+            changes.push({
+                name: 'Name',
+                value: `\`${oldChannel.name}\` → \`${newChannel.name}\``
+            });
+        }
+
+        if (oldChannel.topic !== newChannel.topic) {
+            changes.push({
+                name: 'Topic',
+                value: `Before: ${oldChannel.topic || 'None'}\nAfter: ${newChannel.topic || 'None'}`
+            });
+        }
+
+        if (oldChannel.parentId !== newChannel.parentId) {
+            changes.push({
+                name: 'Category',
+                value: `${oldChannel.parent?.name || 'None'} → ${newChannel.parent?.name || 'None'}`
+            });
+        }
+
+        if (
+            'rateLimitPerUser' in oldChannel &&
+            oldChannel.rateLimitPerUser !== newChannel.rateLimitPerUser
+        ) {
+            changes.push({
+                name: 'Slowmode',
+                value: `${oldChannel.rateLimitPerUser}s → ${newChannel.rateLimitPerUser}s`
+            });
+        }
+
+        if (
+            oldChannel.permissionOverwrites?.cache &&
+            newChannel.permissionOverwrites?.cache
+        ) {
             const oldOverwrites = oldChannel.permissionOverwrites.cache;
             const newOverwrites = newChannel.permissionOverwrites.cache;
 
-            const changed =
-                oldOverwrites.size !== newOverwrites.size ||
-                [...oldOverwrites.values()].some(oldOverwrite => {
-                    const newOverwrite = newOverwrites.get(oldOverwrite.id);
+            const overwriteChanges = [];
 
-                    return (
-                        !newOverwrite ||
-                        oldOverwrite.allow.bitfield !== newOverwrite.allow.bitfield ||
-                        oldOverwrite.deny.bitfield !== newOverwrite.deny.bitfield ||
-                        oldOverwrite.type !== newOverwrite.type
-                    );
-                });
+            for (const [id, overwrite] of newOverwrites) {
+                const previous = oldOverwrites.get(id);
 
-            if (!changed) return;
-
-            const auditTypes = [
-                AuditLogEvent.ChannelOverwriteCreate,
-                AuditLogEvent.ChannelOverwriteUpdate,
-                AuditLogEvent.ChannelOverwriteDelete,
-            ];
-
-            let matchingEntry = null;
-
-            for (const type of auditTypes) {
-                const auditLogs = await guild.fetchAuditLogs({
-                    type,
-                    limit: 5,
-                });
-
-                const entry = auditLogs.entries.find(entry =>
-                    entry.extra?.channel?.id === newChannel.id &&
-                    entry.executor &&
-                    Date.now() - entry.createdTimestamp < 15000
-                );
+                if (!previous) {
+                    overwriteChanges.push(`Overwrite added for \`${id}\``);
+                    continue;
+                }
 
                 if (
-                    entry &&
-                    (!matchingEntry ||
-                        entry.createdTimestamp > matchingEntry.createdTimestamp)
+                    previous.allow.bitfield !== overwrite.allow.bitfield ||
+                    previous.deny.bitfield !== overwrite.deny.bitfield
                 ) {
-                    matchingEntry = entry;
+                    overwriteChanges.push(`Permissions changed for \`${id}\``);
                 }
             }
 
-            if (!matchingEntry?.executor) return;
+            for (const [id] of oldOverwrites) {
+                if (!newOverwrites.has(id)) {
+                    overwriteChanges.push(`Overwrite removed for \`${id}\``);
+                }
+            }
+
+            if (overwriteChanges.length) {
+                changes.push({
+                    name: 'Permission Overwrites',
+                    value: overwriteChanges.join('\n').slice(0, 1000)
+                });
+            }
+        }
+
+        if (changes.length) {
+            await sendLog(
+                client,
+                guild,
+                createLogEmbed(
+                    'Channel Updated',
+                    `The channel ${newChannel} was updated.`,
+                    [
+                        {
+                            name: 'Channel',
+                            value: `${newChannel.name}\n\`${newChannel.id}\``,
+                            inline: true
+                        },
+                        ...changes.map(change => ({
+                            name: change.name,
+                            value: change.value.slice(0, 1000),
+                            inline: false
+                        }))
+                    ]
+                )
+            );
+        }
+
+        // Preserve Anti-Nuke permission-change detection.
+        try {
+            if (
+                !oldChannel.permissionOverwrites?.cache ||
+                !newChannel.permissionOverwrites?.cache
+            ) return;
+
+            let dangerousPermissionAdded = false;
+
+            for (const [id, newOverwrite] of newChannel.permissionOverwrites.cache) {
+                const oldOverwrite = oldChannel.permissionOverwrites.cache.get(id);
+
+                const oldAllow = oldOverwrite?.allow.bitfield ?? 0n;
+                const newAllow = newOverwrite.allow.bitfield;
+
+                const addedPermissions = new PermissionsBitField(
+                    newAllow & ~oldAllow
+                ).toArray();
+
+                const dangerousPermissions = [
+                    'Administrator',
+                    'ManageGuild',
+                    'ManageRoles',
+                    'ManageChannels',
+                    'ManageWebhooks',
+                    'BanMembers',
+                    'KickMembers',
+                    'ManageMessages',
+                    'ManageThreads',
+                    'ModerateMembers',
+                    'MentionEveryone',
+                    'ManageEvents',
+                    'ManageGuildExpressions',
+                    'ManageNicknames',
+                    'ViewAuditLog'
+                ];
+
+                if (
+                    addedPermissions.some(permission =>
+                        dangerousPermissions.includes(permission)
+                    )
+                ) {
+                    dangerousPermissionAdded = true;
+                    break;
+                }
+            }
+
+            if (!dangerousPermissionAdded) return;
+
+            const auditLogs = await guild.fetchAuditLogs({
+                type: AuditLogEvent.ChannelUpdate,
+                limit: 5
+            });
+
+            const entry = auditLogs.entries.find(entry =>
+                entry.target?.id === newChannel.id &&
+                Date.now() - entry.createdTimestamp < 15000
+            );
+
+            if (!entry?.executor) return;
 
             await checkAntiNuke({
                 guild,
-                executor: matchingEntry.executor,
+                executor: entry.executor,
                 action: 'channelUpdate',
-                auditAction: matchingEntry.action,
+                auditAction: AuditLogEvent.ChannelUpdate
             });
 
         } catch (error) {
@@ -73,5 +188,5 @@ export default {
                 error
             );
         }
-    },
+    }
 };
