@@ -9,6 +9,11 @@ import {
     checkAntiNuke
 } from '../services/antinukeService.js';
 
+import {
+    sendLog,
+    createLogEmbed
+} from '../services/loggingService.js';
+
 const DANGEROUS_PERMISSIONS = [
     'Administrator',
     'ManageGuild',
@@ -31,9 +36,100 @@ const DANGEROUS_PERMISSIONS = [
 export default {
     name: Events.GuildRoleUpdate,
 
-    async execute(oldRole, newRole) {
+    async execute(oldRole, newRole, client) {
         const guild = newRole.guild;
+        const changes = [];
 
+        if (oldRole.name !== newRole.name) {
+            changes.push({
+                name: 'Name',
+                value: `\`${oldRole.name}\` → \`${newRole.name}\``
+            });
+        }
+
+        if (oldRole.hexColor !== newRole.hexColor) {
+            changes.push({
+                name: 'Color',
+                value: `${oldRole.hexColor} → ${newRole.hexColor}`
+            });
+        }
+
+        if (oldRole.position !== newRole.position) {
+            changes.push({
+                name: 'Position',
+                value: `${oldRole.position} → ${newRole.position}`
+            });
+        }
+
+        if (oldRole.hoist !== newRole.hoist) {
+            changes.push({
+                name: 'Displayed Separately',
+                value: `${oldRole.hoist} → ${newRole.hoist}`
+            });
+        }
+
+        if (oldRole.mentionable !== newRole.mentionable) {
+            changes.push({
+                name: 'Mentionable',
+                value: `${oldRole.mentionable} → ${newRole.mentionable}`
+            });
+        }
+
+        if (!oldRole.permissions.equals(newRole.permissions)) {
+            const added = new PermissionsBitField(
+                newRole.permissions.bitfield &
+                ~oldRole.permissions.bitfield
+            ).toArray();
+
+            const removed = new PermissionsBitField(
+                oldRole.permissions.bitfield &
+                ~newRole.permissions.bitfield
+            ).toArray();
+
+            if (added.length) {
+                changes.push({
+                    name: 'Permissions Added',
+                    value: added.join(', ').slice(0, 1000)
+                });
+            }
+
+            if (removed.length) {
+                changes.push({
+                    name: 'Permissions Removed',
+                    value: removed.join(', ').slice(0, 1000)
+                });
+            }
+        }
+
+        if (changes.length) {
+            await sendLog(
+                client,
+                guild,
+                createLogEmbed(
+                    'Role Updated',
+                    `The role ${newRole} was updated.`,
+                    [
+                        {
+                            name: 'Role',
+                            value: newRole.name,
+                            inline: true
+                        },
+                        {
+                            name: 'Role ID',
+                            value: `\`${newRole.id}\``,
+                            inline: true
+                        },
+                        ...changes.map(change => ({
+                            name: change.name,
+                            value: change.value || 'No details available',
+                            inline: false
+                        }))
+                    ]
+                )
+            );
+        }
+
+        // Preserve Anti-Nuke dangerous-permission detection.
         try {
             const addedDangerousPermissions =
                 DANGEROUS_PERMISSIONS.some(permissionName => {
