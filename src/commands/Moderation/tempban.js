@@ -2,8 +2,24 @@
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { addTempBan } from '../../database/tempban.js';
 
-const WARNING = '<:warning:1562130172004540439>';
-const DENY_COLOR = 0xED4245;
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    success: 0x57F287,
+    dashboard: 0x282A2E
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>',
+    approve: '<:approve:1562121487165558947>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function getUserId(input) {
     if (!input) return null;
@@ -39,7 +55,7 @@ function parseDuration(input) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -71,23 +87,38 @@ export default {
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
-            return message.reply(
-                `${WARNING} Usage: \`,tempban @user <duration> [reason]\``
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Usage: \`,tempban @user <duration> [reason]\``
+                    )
+                ]
+            });
         }
 
         const duration = parseDuration(args[1]);
 
         if (!duration) {
-            return message.reply(
-                `${WARNING} Provide a valid duration: \`1m\`, \`1h\`, \`1d\`, or \`1w\` (maximum 365d).`
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Provide a valid duration: \`1m\`, \`1h\`, \`1d\`, or \`1w\` (maximum 365d).`
+                    )
+                ]
+            });
         }
 
         if (targetId === message.author.id || targetId === guild.ownerId) {
-            return message.reply(
-                `${WARNING} You cannot tempban yourself or the server owner.`
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot tempban yourself or the server owner.`
+                    )
+                ]
+            });
         }
 
         const target = await guild.members.fetch(targetId).catch(() => null);
@@ -97,21 +128,36 @@ export default {
             message.author.id !== guild.ownerId &&
             message.member.roles.highest.comparePositionTo(target.roles.highest) <= 0
         ) {
-            return message.reply(
-                `${WARNING} You cannot tempban someone with an equal or higher role.`
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot tempban someone with an equal or higher role.`
+                    )
+                ]
+            });
         }
 
         if (target && !target.bannable) {
-            return message.reply(
-                `${WARNING} I cannot tempban that user. Check my permissions and **role** position.`
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I cannot tempban that user. Check my permissions and role position.`
+                    )
+                ]
+            });
         }
 
         if (!guild.members.me?.permissions.has(PermissionFlagsBits.BanMembers)) {
-            return message.reply(
-                `${WARNING} I cannot tempban that user. Check my permissions and **role** position.`
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I do not have permission to ban members.`
+                    )
+                ]
+            });
         }
 
         const reason = args.slice(2).join(' ') || 'No reason provided';
@@ -127,22 +173,28 @@ export default {
             } catch (dbError) {
                 console.error('[TEMPBAN] Database error:', dbError);
 
-                await guild.bans.remove(
+                const reverted = await guild.bans.remove(
                     targetId,
                     'Temporary ban record could not be saved; reverting ban.'
-                ).catch(() => {});
+                ).then(() => true).catch(() => false);
 
-                return message.reply(
-                    `${WARNING} The temporary ban could not be saved. The ban was reverted.`
-                );
+                return message.channel.send({
+                    embeds: [
+                        responseEmbed(
+                            COLORS.error,
+                            reverted
+                                ? `${EMOJIS.deny} The temporary ban could not be saved. The ban was reverted.`
+                                : `${EMOJIS.deny} The temporary ban record could not be saved, and the ban could not be reverted automatically. Please check the ban list.`
+                        )
+                    ]
+                });
             }
 
-            // Send the DM notification without interrupting the tempban.
             try {
                 const user = target?.user || await client.users.fetch(targetId);
 
                 const dmEmbed = new EmbedBuilder()
-                    .setColor(DENY_COLOR)
+                    .setColor(COLORS.error)
                     .setTitle('Temporarily Banned')
                     .setDescription(
                         `You have been temporarily banned from **${guild.name}**.`
@@ -182,20 +234,24 @@ export default {
 
             return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(0x282A2E)
-                        .setDescription(
-                            `<:approve:1562121487165558947> <@${targetId}> has been **temporarily banned**.\n\n**Duration:** <t:${Math.floor(expiresAt.getTime() / 1000)}:R>\n**Reason:** ${reason}`
-                        )
+                    responseEmbed(
+                        COLORS.success,
+                        `${EMOJIS.approve} <@${targetId}> has been **temporarily banned**.\n\n**Duration:** <t:${Math.floor(expiresAt.getTime() / 1000)}:R>\n**Reason:** ${reason}`
+                    )
                 ]
             });
 
         } catch (error) {
             console.error('[TEMPBAN] Error:', error);
 
-            return message.reply(
-                `${WARNING} I cannot tempban that user. Check my permissions and **role** position.`
-            );
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} I could not complete the temporary ban. Check my permissions and role position.`
+                    )
+                ]
+            });
         }
     }
 };
