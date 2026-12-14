@@ -14,6 +14,17 @@ export async function initializeServerSetupDatabase() {
         );
     `);
 
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS jailed_members (
+            guild_id VARCHAR(20) NOT NULL,
+            user_id VARCHAR(20) NOT NULL,
+            role_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+            jailed_by VARCHAR(20),
+            jailed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (guild_id, user_id)
+        );
+    `);
+
     console.log('[JURUKAI] Server setup database initialized.');
 }
 
@@ -52,4 +63,54 @@ export async function saveServerSetup(guildId, settings) {
         settings.jailChannelId,
         settings.logsChannelId
     ]);
+}
+
+export async function saveJailedMember(
+    guildId,
+    userId,
+    roleIds,
+    moderatorId
+) {
+    const db = getDatabase();
+
+    await db.query(`
+        INSERT INTO jailed_members (
+            guild_id,
+            user_id,
+            role_ids,
+            jailed_by
+        )
+        VALUES ($1, $2, $3::jsonb, $4)
+        ON CONFLICT (guild_id, user_id)
+        DO UPDATE SET
+            role_ids = EXCLUDED.role_ids,
+            jailed_by = EXCLUDED.jailed_by,
+            jailed_at = CURRENT_TIMESTAMP
+    `, [
+        guildId,
+        userId,
+        JSON.stringify(roleIds),
+        moderatorId
+    ]);
+}
+
+export async function getJailedMember(guildId, userId) {
+    const db = getDatabase();
+
+    const result = await db.query(`
+        SELECT *
+        FROM jailed_members
+        WHERE guild_id = $1 AND user_id = $2
+    `, [guildId, userId]);
+
+    return result.rows[0] || null;
+}
+
+export async function removeJailedMember(guildId, userId) {
+    const db = getDatabase();
+
+    await db.query(`
+        DELETE FROM jailed_members
+        WHERE guild_id = $1 AND user_id = $2
+    `, [guildId, userId]);
 }
