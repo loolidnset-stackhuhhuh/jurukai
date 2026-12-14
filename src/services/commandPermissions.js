@@ -62,6 +62,7 @@ export async function setCommandRoles(guildId, commandName, roleIds) {
 
 export async function checkCommandPermission(message, command) {
     const user = message.author.toString();
+    const commandName = command.name.toLowerCase();
 
     const deny = permission => ({
         allowed: false,
@@ -70,6 +71,15 @@ export async function checkCommandPermission(message, command) {
     });
 
     if (message.author.id === message.guild.ownerId) {
+        return { allowed: true };
+    }
+
+    // Jail and unjail can be used by members with Manage Roles.
+    // This includes members with Administrator permission.
+    if (
+        ['jail', 'unjail'].includes(commandName) &&
+        message.member.permissions.has(PermissionFlagsBits.ManageRoles)
+    ) {
         return { allowed: true };
     }
 
@@ -89,7 +99,7 @@ export async function checkCommandPermission(message, command) {
         }
     }
 
-    const group = getPermissionGroup(command.name);
+    const group = getPermissionGroup(commandName);
 
     if (!group) {
         return { allowed: true };
@@ -100,7 +110,7 @@ export async function checkCommandPermission(message, command) {
     try {
         roleIds = await getCommandRoles(
             message.guild.id,
-            command.name
+            commandName
         );
     } catch (error) {
         console.error('[JURUKAI] Permission lookup failed:', error);
@@ -113,7 +123,7 @@ export async function checkCommandPermission(message, command) {
     }
 
     if (!roleIds.length) {
-        return deny(`${command.name}_role`);
+        return deny(`${commandName}_role`);
     }
 
     const hasRole = roleIds.some(roleId =>
@@ -121,7 +131,7 @@ export async function checkCommandPermission(message, command) {
     );
 
     if (!hasRole) {
-        return deny(`${command.name}_role`);
+        return deny(`${commandName}_role`);
     }
 
     return { allowed: true };
