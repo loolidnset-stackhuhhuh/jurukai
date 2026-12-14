@@ -1,10 +1,25 @@
 
-import { Events } from 'discord.js';
+import { Events, EmbedBuilder } from 'discord.js';
 import { botConfig } from '../config/bot.js';
 import { getCommand } from '../handlers/commandHandler.js';
 import { checkCommandPermission } from '../services/commandPermissions.js';
 
-const cooldowns = new Map();
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    info: 0x303030
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 export default {
     name: Events.MessageCreate,
@@ -29,8 +44,6 @@ export default {
 
         if (!command || command.enabled === false) return;
 
-        // Let commands with custom permission handling
-        // perform their own permission checks.
         if (!command.handlesPermissions) {
             const permission = await checkCommandPermission(
                 message,
@@ -38,11 +51,13 @@ export default {
             );
 
             if (!permission.allowed) {
-                return message.reply({
-                    content: permission.message,
-                    allowedMentions: {
-                        repliedUser: false
-                    }
+                return message.channel.send({
+                    embeds: [
+                        responseEmbed(
+                            COLORS.warning,
+                            `${EMOJIS.warning} ${permission.message}`
+                        )
+                    ]
                 });
             }
         }
@@ -63,12 +78,13 @@ export default {
                 (expiration - now) / 1000
             ).toFixed(1);
 
-            return message.reply({
-                content: 'Please wait ' + remaining +
-                    's before using this command again.',
-                allowedMentions: {
-                    repliedUser: false
-                }
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Please wait **${remaining} seconds** before using this command again.`
+                    )
+                ]
             });
         }
 
@@ -88,11 +104,13 @@ export default {
                 error
             );
 
-            await message.reply({
-                content: 'An error occurred while executing this command.',
-                allowedMentions: {
-                    repliedUser: false
-                }
+            await message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} An unexpected error occurred while executing this command.`
+                    )
+                ]
             }).catch(() => {});
         }
     }
