@@ -22,7 +22,14 @@ import {
 } from '../../services/giveawayService.js';
 
 const COLOR = 0x303030;
+const WARNING_COLOR = 0xFEE75C;
+const DENY_COLOR = 0xED4245;
+const SUCCESS_COLOR = 0x57F287;
+
 const EMOJI = '🎉';
+const WARNING = '<:warning:1562130172004540439>';
+const DENY = '<:deny:1562121610813513871>';
+const APPROVE = '<:approve:1562121487165558947>';
 
 function responseEmbed(description, color = COLOR) {
     return new EmbedBuilder()
@@ -30,15 +37,27 @@ function responseEmbed(description, color = COLOR) {
         .setDescription(description);
 }
 
+function warningEmbed(description) {
+    return responseEmbed(`${WARNING} ${description}`, WARNING_COLOR);
+}
+
+function errorEmbed(description) {
+    return responseEmbed(`${DENY} ${description}`, DENY_COLOR);
+}
+
+function successEmbed(description) {
+    return responseEmbed(`${APPROVE} ${description}`, SUCCESS_COLOR);
+}
+
 // ==========================================
 // FIND TARGET GIVEAWAY
 // ==========================================
 
-async function getTargetGiveaway(guildId, messageId, status) {
+async function getTargetGiveaway(message, messageId, status) {
     if (messageId) {
         const giveaway = await findGiveaway(messageId);
 
-        if (!giveaway || giveaway.guild_id !== guildId) {
+        if (!giveaway || giveaway.guild_id !== message.guild.id) {
             return null;
         }
 
@@ -50,7 +69,7 @@ async function getTargetGiveaway(guildId, messageId, status) {
     }
 
     if (status === 'active') {
-        return findLatestActiveGiveaway(guildId);
+        return findLatestActiveGiveaway(message.guild.id);
     }
 
     const db = getDatabase();
@@ -62,7 +81,7 @@ async function getTargetGiveaway(guildId, messageId, status) {
          AND ($2::varchar IS NULL OR status = $2)
          ORDER BY created_at DESC
          LIMIT 1`,
-        [guildId, status]
+        [message.guild.id, status]
     );
 
     return result.rows[0] ?? null;
@@ -89,7 +108,7 @@ async function sendGiveawayList(message) {
 
     if (guildGiveaways.length === 0) {
         embed.setDescription('There are currently no active giveaways.');
-        
+
         return message.channel.send({
             embeds: [embed]
         });
@@ -183,7 +202,7 @@ export default {
                 ) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed(
+                            warningEmbed(
                                 '**Invalid giveaway format.**\n\n' +
                                 'Use: `,gw start <duration> <winners> <prize>`\n' +
                                 'Example: `,gw start 1h 1 Nitro`\n\n' +
@@ -243,7 +262,7 @@ export default {
 
             if (subcommand === 'end') {
                 const giveaway = await getTargetGiveaway(
-                    message.guild.id,
+                    message,
                     args[1],
                     'active'
                 );
@@ -251,7 +270,7 @@ export default {
                 if (!giveaway) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed('No active giveaway was found.')
+                            warningEmbed('No active giveaway was found.')
                         ]
                     });
                 }
@@ -261,14 +280,14 @@ export default {
                 if (!result) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed('This giveaway has already ended.')
+                            warningEmbed('This giveaway has already ended.')
                         ]
                     });
                 }
 
                 return message.channel.send({
                     embeds: [
-                        responseEmbed(
+                        successEmbed(
                             `The giveaway for **${giveaway.prize}** has been ended.`
                         )
                     ]
@@ -281,7 +300,7 @@ export default {
 
             if (subcommand === 'reroll') {
                 const giveaway = await getTargetGiveaway(
-                    message.guild.id,
+                    message,
                     args[1],
                     'ended'
                 );
@@ -289,7 +308,7 @@ export default {
                 if (!giveaway) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed('No ended giveaway was found to reroll.')
+                            warningEmbed('No ended giveaway was found to reroll.')
                         ]
                     });
                 }
@@ -302,7 +321,7 @@ export default {
                 if (!result || result.winners.length === 0) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed(
+                            warningEmbed(
                                 result?.message ||
                                 'There are no new eligible entrants to reroll.'
                             )
@@ -319,7 +338,7 @@ export default {
 
             if (subcommand === 'delete') {
                 const giveaway = await getTargetGiveaway(
-                    message.guild.id,
+                    message,
                     args[1],
                     null
                 );
@@ -327,7 +346,7 @@ export default {
                 if (!giveaway) {
                     return message.channel.send({
                         embeds: [
-                            responseEmbed('No giveaway was found to delete.')
+                            warningEmbed('No giveaway was found to delete.')
                         ]
                     });
                 }
@@ -353,7 +372,7 @@ export default {
 
                 return message.channel.send({
                     embeds: [
-                        responseEmbed(
+                        successEmbed(
                             `The giveaway for **${giveaway.prize}** has been deleted.`
                         )
                     ]
@@ -366,7 +385,7 @@ export default {
 
             return message.channel.send({
                 embeds: [
-                    responseEmbed(
+                    warningEmbed(
                         'Unknown giveaway command. Use `,gw` to view the commands.'
                     )
                 ]
@@ -377,7 +396,7 @@ export default {
 
             return message.channel.send({
                 embeds: [
-                    responseEmbed(
+                    errorEmbed(
                         'Something went wrong while processing this giveaway.'
                     )
                 ]
