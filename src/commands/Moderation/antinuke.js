@@ -22,7 +22,7 @@ import {
 import { getCommandRoles } from '../../services/commandPermissions.js';
 
 const COLORS = {
-    help: 0x0B0B0D,
+    help: 0x303030,
     approve: 0x57F287,
     deny: 0xED4245,
     warning: 0xFEE75C
@@ -130,8 +130,8 @@ export default {
             return message.channel.send({
                 embeds: [
                     createResponse(
-                        COLORS.warning,
-                        EMOJIS.warning + ' Anti-Nuke permissions could not be checked right now.'
+                        COLORS.deny,
+                        EMOJIS.deny + ' Anti-Nuke permissions could not be checked right now.'
                     )
                 ]
             });
@@ -166,8 +166,8 @@ export default {
             const result = await stripBlacklistedUser(member);
 
             const description = result.success
-                ? `${EMOJIS.warning} You are blacklisted from Anti-Nuke. **${result.removed}** removable role(s) have been stripped.`
-                : `${EMOJIS.warning} You are blacklisted from Anti-Nuke. Role removal could not be completed: ${result.reason}`;
+    ? `${EMOJIS.warning} You are blacklisted from Anti-Nuke. **${result.removed}** removable role(s) have been stripped.`
+    : `${EMOJIS.deny} You are blacklisted from Anti-Nuke. Role removal could not be completed: ${result.reason}`;
 
             return message.channel.send({
                 embeds: [createResponse(COLORS.warning, description)],
