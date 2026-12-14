@@ -1,7 +1,22 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
-const DENY_COLOR = 0xED4245;
+const COLORS = {
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    dashboard: 0x303030
+};
+
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>'
+};
+
+function responseEmbed(color, description) {
+    return new EmbedBuilder()
+        .setColor(color)
+        .setDescription(description);
+}
 
 function getUserId(input) {
     if (!input) return null;
@@ -14,7 +29,7 @@ function getUserId(input) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -47,59 +62,122 @@ export default {
         const targetId = getUserId(args[0]);
 
         if (!targetId) {
-            return message.reply('<:warning:1562130172004540439> Usage: `,kick @user [reason]`');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} Usage: \`,kick @user [reason]\``
+                    )
+                ]
+            });
         }
 
         if (targetId === message.author.id) {
-            return message.reply('<:warning:1562130172004540439> You cannot kick yourself.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot kick yourself.`
+                    )
+                ]
+            });
         }
 
         if (targetId === guild.ownerId) {
-            return message.reply('<:warning:1562130172004540439> You cannot kick the server owner.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot kick the server owner.`
+                    )
+                ]
+            });
         }
 
         const target = await guild.members.fetch(targetId).catch(() => null);
 
         if (!target) {
-            return message.reply('<:warning:1562130172004540439> That user is not a member of this server.');
-        }
-
-        if (!target.kickable) {
-            return message.reply('<:warning:1562130172004540439> I cannot kick that user. Check my permissions and role position.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} That user is not a member of this server.`
+                    )
+                ]
+            });
         }
 
         if (
             message.author.id !== guild.ownerId &&
             message.member.roles.highest.comparePositionTo(target.roles.highest) <= 0
         ) {
-            return message.reply('<:warning:1562130172004540439> You cannot kick someone with an equal or higher role.');
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} You cannot kick someone with an equal or higher role.`
+                    )
+                ]
+            });
+        }
+
+        if (!target.kickable) {
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.warning,
+                        `${EMOJIS.warning} I cannot kick that user. Check my permissions and role position.`
+                    )
+                ]
+            });
         }
 
         const reason = args.slice(1).join(' ') || 'No reason provided';
 
         try {
-            await target.kick(`${reason} | Kicked by ${message.author.tag}`);
-
             const dmEmbed = new EmbedBuilder()
-                .setColor(DENY_COLOR)
+                .setColor(COLORS.error)
                 .setTitle('Kicked')
                 .setDescription(`You have been kicked from **${guild.name}**.`)
                 .setThumbnail(guild.iconURL({ size: 256 }) || null)
                 .addFields(
-                    { name: 'Moderator', value: message.author.tag, inline: false },
-                    { name: 'Reason', value: reason, inline: false }
+                    {
+                        name: 'Moderator',
+                        value: message.author.tag,
+                        inline: false
+                    },
+                    {
+                        name: 'Reason',
+                        value: reason,
+                        inline: false
+                    }
                 )
                 .setFooter({
                     text: 'If you would like to dispute this punishment, contact a staff member.'
                 })
                 .setTimestamp();
 
-            await target.user.send({ embeds: [dmEmbed] }).catch(() => {});
+            await target.kick(
+                `${reason} | Kicked by ${message.author.tag}`
+            );
+
+            await target.user.send({
+                embeds: [dmEmbed]
+            }).catch(() => {});
 
             return message.channel.send('👍');
+
         } catch (error) {
             console.error('[JURUKAI KICK] Error:', error);
-            return message.reply('<:warning:1562130172004540439> The kick could not be completed.');
+
+            return message.channel.send({
+                embeds: [
+                    responseEmbed(
+                        COLORS.error,
+                        `${EMOJIS.deny} The kick could not be completed.`
+                    )
+                ]
+            });
         }
     }
 };
