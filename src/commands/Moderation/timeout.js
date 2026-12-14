@@ -1,11 +1,20 @@
 
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 
-const WARNING = '<:warning:1562130172004540439>';
-const APPROVE = '<:approve:1562121487165558947>';
+const COLORS = {
+    dashboard: 0x282A2E,
+    info: 0x303030,
+    warning: 0xFEE75C,
+    error: 0xED4245,
+    success: 0x57F287
+};
 
-const SUCCESS_COLOR = 0x282A2E;
-const ERROR_COLOR = 0xED4245;
+const EMOJIS = {
+    warning: '<:warning:1562130172004540439>',
+    deny: '<:deny:1562121610813513871>',
+    approve: '<:approve:1562121487165558947>'
+};
+
 const DEFAULT_TIMEOUT = 5 * 60 * 1000;
 const MAX_TIMEOUT = 28 * 24 * 60 * 60 * 1000;
 
@@ -31,26 +40,26 @@ function parseDuration(value) {
 }
 
 function formatDuration(ms) {
-  const units = [
-    ['week', 604800000],
-    ['day', 86400000],
-    ['hour', 3600000],
-    ['minute', 60000],
-    ['second', 1000]
-  ];
+    const units = [
+        ['week', 604800000],
+        ['day', 86400000],
+        ['hour', 3600000],
+        ['minute', 60000],
+        ['second', 1000]
+    ];
 
-  const result = [];
+    const result = [];
 
-  for (const [name, size] of units) {
-    const amount = Math.floor(ms / size);
+    for (const [name, size] of units) {
+        const amount = Math.floor(ms / size);
 
-    if (amount > 0) {
-      result.push(`${amount} ${name}${amount === 1 ? '' : 's'}`);
-      ms %= size;
+        if (amount > 0) {
+            result.push(`${amount} ${name}${amount === 1 ? '' : 's'}`);
+            ms %= size;
+        }
     }
-  }
 
-  return result.join(' ') || '0 seconds';
+    return result.join(' ') || '0 seconds';
 }
 
 function getTargetId(input) {
@@ -62,15 +71,23 @@ function getTargetId(input) {
     return /^\d{17,20}$/.test(input) ? input : null;
 }
 
-function errorEmbed(message) {
+function responseEmbed(color, emoji, description) {
     return new EmbedBuilder()
-        .setColor(ERROR_COLOR)
-        .setDescription(`<:deny:1562121610813513871> ${message}`);
+        .setColor(color)
+        .setDescription(`${emoji} ${description}`);
+}
+
+function warningEmbed(description) {
+    return responseEmbed(COLORS.warning, EMOJIS.warning, description);
+}
+
+function errorEmbed(description) {
+    return responseEmbed(COLORS.error, EMOJIS.deny, description);
 }
 
 function helpEmbed(client) {
     return new EmbedBuilder()
-        .setColor(SUCCESS_COLOR)
+        .setColor(COLORS.dashboard)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
@@ -118,9 +135,9 @@ export default {
 
         if (!targetId) {
             return message.channel.send({
-                embeds: [errorEmbed(
-                    'Invalid user. Mention a member or provide their user ID.'
-                )]
+                embeds: [
+                    warningEmbed('Invalid user. Mention a member or provide their user ID.')
+                ]
             });
         }
 
@@ -135,27 +152,27 @@ export default {
             !message.member.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
             return message.channel.send({
-                embeds: [errorEmbed(
-                    'You need the `Moderate Members` permission.'
-                )]
+                embeds: [
+                    warningEmbed('You need the `Moderate Members` permission.')
+                ]
             });
         }
 
         if (targetId === message.author.id) {
             return message.channel.send({
-                embeds: [errorEmbed('You cannot timeout yourself.')]
+                embeds: [warningEmbed('You cannot timeout yourself.')]
             });
         }
 
         if (targetId === guild.ownerId) {
             return message.channel.send({
-                embeds: [errorEmbed('You cannot timeout the server owner.')]
+                embeds: [warningEmbed('You cannot timeout the server owner.')]
             });
         }
 
         if (targetId === client.user.id) {
             return message.channel.send({
-                embeds: [errorEmbed('You cannot timeout me.')]
+                embeds: [warningEmbed('You cannot timeout me.')]
             });
         }
 
@@ -163,9 +180,9 @@ export default {
 
         if (!target) {
             return message.channel.send({
-                embeds: [errorEmbed(
-                    "I couldn't find that member in this server."
-                )]
+                embeds: [
+                    warningEmbed("I couldn't find that member in this server.")
+                ]
             });
         }
 
@@ -176,9 +193,9 @@ export default {
             !botMember.permissions.has(PermissionFlagsBits.ModerateMembers)
         ) {
             return message.channel.send({
-                embeds: [errorEmbed(
-                    'I need the `Moderate Members` permission.'
-                )]
+                embeds: [
+                    errorEmbed('I need the `Moderate Members` permission.')
+                ]
             });
         }
 
@@ -186,9 +203,9 @@ export default {
             target.roles.highest.comparePositionTo(botMember.roles.highest) >= 0
         ) {
             return message.channel.send({
-                embeds: [errorEmbed(
-                    'I cannot timeout someone with an equal or higher role than mine.'
-                )]
+                embeds: [
+                    warningEmbed('I cannot timeout someone with an equal or higher role than mine.')
+                ]
             });
         }
 
@@ -197,9 +214,9 @@ export default {
             target.roles.highest.comparePositionTo(message.member.roles.highest) >= 0
         ) {
             return message.channel.send({
-                embeds: [errorEmbed(
-                    'You cannot timeout someone with an equal or higher role.'
-                )]
+                embeds: [
+                    warningEmbed('You cannot timeout someone with an equal or higher role.')
+                ]
             });
         }
 
@@ -216,25 +233,23 @@ export default {
 
             if (error.code === 50013) {
                 return message.channel.send({
-                    embeds: [errorEmbed(
-                        "I don't have permission to timeout that member."
-                    )]
+                    embeds: [
+                        errorEmbed("I don't have permission to timeout that member.")
+                    ]
                 });
             }
 
             return message.channel.send({
-                embeds: [errorEmbed(
-                    'The timeout could not be completed. Check my permissions and try again.'
-                )]
+                embeds: [
+                    errorEmbed('The timeout could not be completed. Check my permissions and try again.')
+                ]
             });
         }
 
         const dmEmbed = new EmbedBuilder()
-            .setColor(ERROR_COLOR)
+            .setColor(COLORS.error)
             .setTitle('You have been timed out')
-            .setDescription(
-                `You have been timed out in **${guild.name}**.`
-            )
+            .setDescription(`You have been timed out in **${guild.name}**.`)
             .addFields(
                 {
                     name: 'Moderator',
@@ -260,16 +275,15 @@ export default {
         } catch {
             console.warn(`[TIMEOUT] Could not DM ${target.user.tag}.`);
         }
-        
-const successEmbed = new EmbedBuilder()
-  .setColor(0x57F287)
-  .setDescription(
-    `${APPROVE} ${target}: has been timed out for **${durationText}**.`
-  );
 
-return message.channel.send({
-  embeds: [successEmbed]
-});
-        
+        const successEmbed = responseEmbed(
+            COLORS.success,
+            EMOJIS.approve,
+            `${target} has been timed out for **${durationText}**.`
+        );
+
+        return message.channel.send({
+            embeds: [successEmbed]
+        });
     }
 };
