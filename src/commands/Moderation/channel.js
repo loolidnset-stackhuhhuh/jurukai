@@ -56,31 +56,6 @@ async function initializeTable() {
     `);
 }
 
-async function saveBackup(channel, action) {
-    const db = getDatabase();
-    const existing = channel.permissionOverwrites.cache.get(
-        channel.guild.id
-    );
-
-    await db.query(`
-        INSERT INTO channel_permission_backups (
-            guild_id, channel_id, action,
-            overwrite_data, overwrite_existed
-        )
-        VALUES ($1, $2, $3, $4::jsonb, $5)
-        ON CONFLICT (guild_id, channel_id, action) DO NOTHING
-    `, [
-        channel.guild.id,
-        channel.id,
-        action,
-        existing ? JSON.stringify({
-            allow: existing.allow.bitfield.toString(),
-            deny: existing.deny.bitfield.toString()
-        }) : null,
-        Boolean(existing)
-    ]);
-}
-
 async function getBackup(guildId, channelId, action) {
     const db = getDatabase();
 
@@ -92,7 +67,73 @@ async function getBackup(guildId, channelId, action) {
           AND action = $3
     `, [guildId, channelId, action]);
 
-    return result.rows[0] || null;
+    const backup = result.rows[0] || null;
+
+    console.log(
+        `[JURUKAI BACKUP] Lookup ${action}: guild=${guildId}, channel=${channelId}, found=${Boolean(backup)}`
+    );
+
+    return backup;
+}
+
+async function saveBackup(channel, action) {
+    const db = getDatabase();
+
+    // Always fetch the latest channel permissions before backing them up.
+    const freshChannel = await channel.guild.channels.fetch(channel.id);
+
+    if (!freshChannel) {
+        throw new Error(`Could not fetch channel ${channel.id} for backup.`);
+    }
+
+    const existing = freshChannel.permissionOverwrites.cache.get(
+        freshChannel.guild.id
+    );
+
+    const overwriteData = existing
+        ? {
+            allow: existing.allow.bitfield.toString(),
+            deny: existing.deny.bitfield.toString()
+        }
+        : null;
+
+    const result = await db.query(`
+        INSERT INTO channel_permission_backups (
+            guild_id,
+            channel_id,
+            action,
+            overwrite_data,
+            overwrite_existed
+        )
+        VALUES ($1, $2, $3, $4::jsonb, $5)
+        ON CONFLICT (guild_id, channel_id, action) DO NOTHING
+        RETURNING channel_id
+    `, [
+        freshChannel.guild.id,
+        freshChannel.id,
+        action,
+        overwriteData ? JSON.stringify(overwriteData) : null,
+        Boolean(existing)
+    ]);
+
+    // Verify that a backup exists, even if it was already saved previously.
+    const verified = await getBackup(
+        freshChannel.guild.id,
+        freshChannel.id,
+        action
+    );
+
+    if (!verified) {
+        throw new Error(
+            `Backup verification failed for ${action}, channel ${freshChannel.id}.`
+        );
+    }
+
+    console.log(
+        `[JURUKAI BACKUP] ${result.rowCount > 0 ? 'SAVED' : 'EXISTING'} ${action}: channel=${freshChannel.id}, hadEveryoneOverwrite=${Boolean(existing)}`
+    );
+
+    return freshChannel;
 }
 
 async function deleteBackup(guildId, channelId, action) {
@@ -104,53 +145,89 @@ async function deleteBackup(guildId, channelId, action) {
           AND channel_id = $2
           AND action = $3
     `, [guildId, channelId, action]);
+
+    console.log(
+        `[JURUKAI BACKUP] Deleted ${action}: channel=${channelId}`
+    );
 }
 
 async function restoreBackup(channel, action) {
+    const freshChannel = await channel.guild.channels.fetch(channel.id);
+
+    if (!freshChannel) {
+        throw new Error(`Could not fetch channel ${channel.id} for restoration.`);
+    }
+
     const backup = await getBackup(
-        channel.guild.id,
-        channel.id,
+        freshChannel.guild.id,
+        freshChannel.id,
         action
     );
 
-    if (!backup) return false;
+    if (!backup) {
+        return false;
+    }
 
     if (backup.overwrite_existed && backup.overwrite_data) {
-        await channel.permissionOverwrites.edit(channel.guild.id, {
-            allow: BigInt(backup.overwrite_data.allow),
-            deny: BigInt(backup.overwrite_data.deny)
-        });
+        await freshChannel.permissionOverwrites.edit(
+            freshChannel.guild.id,
+            {
+                allow: BigInt(backup.overwrite_data.allow),
+                deny: BigInt(backup.overwrite_data.deny)
+            }
+        );
     } else {
-        const current = channel.permissionOverwrites.cache.get(
-            channel.guild.id
+        const current = freshChannel.permissionOverwrites.cache.get(
+            freshChannel.guild.id
         );
 
         if (current) {
-            await channel.permissionOverwrites.delete(channel.guild.id);
+            await freshChannel.permissionOverwrites.delete(
+                freshChannel.guild.id
+            );
         }
     }
 
-    await deleteBackup(channel.guild.id, channel.id, action);
+    await deleteBackup(
+        freshChannel.guild.id,
+        freshChannel.id,
+        action
+    );
+
+    console.log(
+        `[JURUKAI RESTORE] Successfully restored ${action}: channel=${freshChannel.id}`
+    );
+
     return true;
 }
 
 async function applyLock(channel) {
-    await saveBackup(channel, 'lock');
+    const freshChannel = await saveBackup(channel, 'lock');
 
-    await channel.permissionOverwrites.edit(channel.guild.id, {
-        SendMessages: false,
-        SendMessagesInThreads: false,
-        CreatePublicThreads: false,
-        CreatePrivateThreads: false
-    });
+    await freshChannel.permissionOverwrites.edit(
+        freshChannel.guild.id,
+        {
+            SendMessages: false,
+            SendMessagesInThreads: false,
+            CreatePublicThreads: false,
+            CreatePrivateThreads: false
+        }
+    );
+
+    console.log(
+        `[JURUKAI LOCK] Successfully locked channel=${freshChannel.id}`
+    );
 }
 
 async function applyHide(channel) {
-    await saveBackup(channel, 'hide');
+    const freshChannel = await saveBackup(channel, 'hide');
 
-    await channel.permissionOverwrites.edit(channel.guild.id, {
-        ViewChannel: false
-    });
+    await freshChannel.permissionOverwrites.edit(
+        freshChannel.guild.id,
+        {
+            ViewChannel: false
+        }
+    );
 }
 
 function getCommandName(message) {
@@ -227,7 +304,7 @@ export default {
         try {
             await initializeTable();
 
-            // LOCK CURRENT CHANNEL: react first, then apply the lock.
+            // LOCK CURRENT CHANNEL
             if (command === 'lock') {
                 if (!isLockableChannel(channel)) {
                     return sendWarning(
@@ -237,22 +314,11 @@ export default {
                 }
 
                 await message.react('🔒');
-
-                try {
-                    await applyLock(channel);
-                } catch (error) {
-                    const reaction = message.reactions.cache.find(
-                        item => item.emoji.name === '🔒'
-                    );
-
-                    await reaction?.users.remove(client.user.id).catch(() => {});
-                    throw error;
-                }
-
+                await applyLock(channel);
                 return;
             }
 
-            // UNLOCK CURRENT CHANNEL: restore, then react.
+            // UNLOCK CURRENT CHANNEL
             if (command === 'unlock') {
                 const restored = await restoreBackup(channel, 'lock');
 
@@ -266,61 +332,78 @@ export default {
                 return message.react('🔓');
             }
 
-            // LOCK ALL SERVER CHANNELS.
+            // LOCK ALL SERVER CHANNELS
             if (command === 'serverlock') {
                 const channels = await guild.channels.fetch();
+
                 const targets = channels.filter(
                     item => item && isLockableChannel(item)
                 );
 
                 await message.react('🔒');
 
+                let successful = 0;
+                let failed = 0;
+
                 for (const target of targets.values()) {
                     try {
                         await applyLock(target);
+                        successful++;
                     } catch (error) {
+                        failed++;
+
                         console.error(
-                            `[JURUKAI SERVERLOCK] ${target.id}:`,
+                            `[JURUKAI SERVERLOCK] Failed channel=${target.id}:`,
                             error
                         );
                     }
                 }
 
+                console.log(
+                    `[JURUKAI SERVERLOCK] Finished. Successful=${successful}, Failed=${failed}`
+                );
+
                 return;
             }
 
-            // UNLOCK ALL SERVER CHANNELS.
+            // UNLOCK ALL SERVER CHANNELS
             if (command === 'serverunlock') {
                 const channels = await guild.channels.fetch();
-                let restored = false;
 
-                // Restore the command channel first.
-                if (isLockableChannel(channel)) {
-                    restored = await restoreBackup(channel, 'lock');
-                }
+                let restored = 0;
+                let failed = 0;
 
                 for (const target of channels.values()) {
-                    if (
-                        !target ||
-                        !isLockableChannel(target) ||
-                        target.id === channel.id
-                    ) {
+                    if (!target || !isLockableChannel(target)) {
                         continue;
                     }
 
                     try {
                         if (await restoreBackup(target, 'lock')) {
-                            restored = true;
+                            restored++;
                         }
                     } catch (error) {
+                        failed++;
+
                         console.error(
-                            `[JURUKAI SERVERUNLOCK] ${target.id}:`,
+                            `[JURUKAI SERVERUNLOCK] Failed channel=${target.id}:`,
                             error
                         );
                     }
                 }
 
-                if (!restored) {
+                console.log(
+                    `[JURUKAI SERVERUNLOCK] Finished. Restored=${restored}, Failed=${failed}`
+                );
+
+                if (restored === 0 && failed > 0) {
+                    return sendError(
+                        channel,
+                        'I found errors while trying to restore the channel permissions. Check the Altare logs.'
+                    );
+                }
+
+                if (restored === 0) {
                     return sendWarning(
                         channel,
                         'There are no saved server locks to undo.'
@@ -330,7 +413,7 @@ export default {
                 return message.react('🔓');
             }
 
-            // HIDE CURRENT CHANNEL.
+            // HIDE CURRENT CHANNEL
             if (command === 'hide') {
                 const reply = await channel.send({
                     embeds: [
@@ -352,7 +435,7 @@ export default {
                 return;
             }
 
-            // UNHIDE CURRENT CHANNEL.
+            // UNHIDE CURRENT CHANNEL
             if (command === 'uhide') {
                 const restored = await restoreBackup(channel, 'hide');
 
