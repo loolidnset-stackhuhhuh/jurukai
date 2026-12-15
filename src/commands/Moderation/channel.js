@@ -9,8 +9,7 @@ import { getDatabase } from '../../database/connection.js';
 const COLORS = {
     success: 0x57F287,
     warning: 0xFEE75C,
-    error: 0xED4245,
-    dashboard: 0x282A2E
+    error: 0xED4245
 };
 
 const EMOJIS = {
@@ -28,23 +27,17 @@ const COMMANDS = [
     'uhide'
 ];
 
-const LOCK_PERMISSIONS = [
-    PermissionFlagsBits.SendMessages,
-    PermissionFlagsBits.SendMessagesInThreads,
-    PermissionFlagsBits.CreatePublicThreads,
-    PermissionFlagsBits.CreatePrivateThreads
-];
-
-function embed(color, emoji, description) {
+function makeEmbed(color, emoji, description) {
     return new EmbedBuilder()
         .setColor(color)
         .setDescription(`${emoji} ${description}`);
 }
 
-function isTextChannel(channel) {
+function isLockableChannel(channel) {
     return [
         ChannelType.GuildText,
-        ChannelType.GuildAnnouncement
+        ChannelType.GuildAnnouncement,
+        ChannelType.GuildForum
     ].includes(channel.type);
 }
 
@@ -65,22 +58,15 @@ async function initializeTable() {
 
 async function saveBackup(channel, action) {
     const db = getDatabase();
-
-    const existing = channel.permissionOverwrites.cache.get(
-        channel.guild.id
-    );
+    const existing = channel.permissionOverwrites.cache.get(channel.guild.id);
 
     await db.query(`
         INSERT INTO channel_permission_backups (
-            guild_id,
-            channel_id,
-            action,
-            overwrite_data,
-            overwrite_existed
+            guild_id, channel_id, action,
+            overwrite_data, overwrite_existed
         )
         VALUES ($1, $2, $3, $4::jsonb, $5)
-        ON CONFLICT (guild_id, channel_id, action)
-        DO NOTHING
+        ON CONFLICT (guild_id, channel_id, action) DO NOTHING
     `, [
         channel.guild.id,
         channel.id,
@@ -100,8 +86,8 @@ async function getBackup(guildId, channelId, action) {
         SELECT *
         FROM channel_permission_backups
         WHERE guild_id = $1
-        AND channel_id = $2
-        AND action = $3
+          AND channel_id = $2
+          AND action = $3
     `, [guildId, channelId, action]);
 
     return result.rows[0] || null;
@@ -113,8 +99,8 @@ async function deleteBackup(guildId, channelId, action) {
     await db.query(`
         DELETE FROM channel_permission_backups
         WHERE guild_id = $1
-        AND channel_id = $2
-        AND action = $3
+          AND channel_id = $2
+          AND action = $3
     `, [guildId, channelId, action]);
 }
 
@@ -128,69 +114,67 @@ async function restoreBackup(channel, action) {
     if (!backup) return false;
 
     if (backup.overwrite_existed && backup.overwrite_data) {
-        await channel.permissionOverwrites.edit(
-            channel.guild.id,
-            {
-                allow: BigInt(backup.overwrite_data.allow),
-                deny: BigInt(backup.overwrite_data.deny)
-            }
-        );
+        await channel.permissionOverwrites.edit(channel.guild.id, {
+            allow: BigInt(backup.overwrite_data.allow),
+            deny: BigInt(backup.overwrite_data.deny)
+        });
     } else {
         const current = channel.permissionOverwrites.cache.get(
             channel.guild.id
         );
 
         if (current) {
-            await channel.permissionOverwrites.delete(
-                channel.guild.id
-            );
+            await channel.permissionOverwrites.delete(channel.guild.id);
         }
     }
 
-    await deleteBackup(
-        channel.guild.id,
-        channel.id,
-        action
-    );
-
+    await deleteBackup(channel.guild.id, channel.id, action);
     return true;
 }
 
 async function applyLock(channel) {
     await saveBackup(channel, 'lock');
 
-    await channel.permissionOverwrites.edit(
-        channel.guild.id,
-        {
-            SendMessages: false,
-            SendMessagesInThreads: false,
-            CreatePublicThreads: false,
-            CreatePrivateThreads: false
-        }
-    );
+    await channel.permissionOverwrites.edit(channel.guild.id, {
+        SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false
+    });
 }
 
 async function applyHide(channel) {
     await saveBackup(channel, 'hide');
 
-    await channel.permissionOverwrites.edit(
-        channel.guild.id,
-        {
-            ViewChannel: false
-        }
-    );
+    await channel.permissionOverwrites.edit(channel.guild.id, {
+        ViewChannel: false
+    });
 }
 
 function getCommandName(message) {
-    const prefix = ',';
-
-    if (!message.content.startsWith(prefix)) return null;
+    if (!message.content.startsWith(',')) return null;
 
     return message.content
-        .slice(prefix.length)
+        .slice(1)
         .trim()
         .split(/\s+/)[0]
         ?.toLowerCase();
+}
+
+async function sendError(channel, description) {
+    return channel.send({
+        embeds: [
+            makeEmbed(COLORS.error, EMOJIS.deny, description)
+        ]
+    });
+}
+
+async function sendWarning(channel, description) {
+    return channel.send({
+        embeds: [
+            makeEmbed(COLORS.warning, EMOJIS.warning, description)
+        ]
+    });
 }
 
 export default {
@@ -203,36 +187,39 @@ export default {
         'uhide'
     ],
     cooldown: 3,
-    requiredPermission: PermissionFlagsBits.ManageChannels,
+    handlesPermissions: true,
     description: 'Lock, unlock, hide, or unhide channels.',
 
     async execute(client, message) {
         const guild = message.guild;
-
         if (!guild) return;
 
         const command = getCommandName(message);
-
         if (!COMMANDS.includes(command)) return;
 
         const channel = message.channel;
         const botMember = guild.members.me;
 
+        const isOwner = guild.ownerId === message.author.id;
+        const hasPermission = message.member?.permissions.has(
+            PermissionFlagsBits.ManageChannels
+        );
+
+        if (!isOwner && !hasPermission) {
+            return sendWarning(
+                channel,
+                'You need the **Manage Channels** permission to use this command.'
+            );
+        }
+
         if (
             !botMember ||
-            !botMember.permissions.has(
-                PermissionFlagsBits.ManageChannels
-            )
+            !botMember.permissions.has(PermissionFlagsBits.ManageChannels)
         ) {
-            return message.channel.send({
-                embeds: [
-                    embed(
-                        COLORS.error,
-                        EMOJIS.deny,
-                        'I need the **Manage Channels** permission.'
-                    )
-                ]
-            });
+            return sendError(
+                channel,
+                'I need the **Manage Channels** permission.'
+            );
         }
 
         try {
@@ -240,78 +227,52 @@ export default {
 
             // LOCK CURRENT CHANNEL
             if (command === 'lock') {
-                if (!isTextChannel(channel)) {
-                    return message.channel.send({
-                        embeds: [
-                            embed(
-                                COLORS.warning,
-                                EMOJIS.warning,
-                                'This command can only be used in a text or announcement channel.'
-                            )
-                        ]
-                    });
+                if (!isLockableChannel(channel)) {
+                    return sendWarning(
+                        channel,
+                        'This command can only be used in a text, announcement, or forum channel.'
+                    );
                 }
 
-                await applyLock(channel);
+                const reply = await channel.send('🔒');
 
-                return message.channel.send({
-                    embeds: [
-                        embed(
-                            COLORS.success,
-                            EMOJIS.approve,
-                            `${channel} has been locked. Members cannot send messages or create public/private threads.`
-                        )
-                    ]
-                });
+                try {
+                    await applyLock(channel);
+                } catch (error) {
+                    await reply.delete().catch(() => {});
+                    throw error;
+                }
+
+                return;
             }
 
             // UNLOCK CURRENT CHANNEL
             if (command === 'unlock') {
-                const restored = await restoreBackup(
-                    channel,
-                    'lock'
-                );
+                const restored = await restoreBackup(channel, 'lock');
 
                 if (!restored) {
-                    return message.channel.send({
-                        embeds: [
-                            embed(
-                                COLORS.warning,
-                                EMOJIS.warning,
-                                'This channel does not have a saved lock to undo.'
-                            )
-                        ]
-                    });
+                    return sendWarning(
+                        channel,
+                        'This channel does not have a saved lock to undo.'
+                    );
                 }
 
-                return message.channel.send({
-                    embeds: [
-                        embed(
-                            COLORS.success,
-                            EMOJIS.approve,
-                            `${channel} has been unlocked. Its previous permissions have been restored.`
-                        )
-                    ]
-                });
+                return channel.send('🔓');
             }
 
-            // LOCK ALL SERVER TEXT CHANNELS
+            // LOCK ALL SERVER TEXT, ANNOUNCEMENT, AND FORUM CHANNELS
             if (command === 'serverlock') {
                 const channels = await guild.channels.fetch();
-
                 const targets = channels.filter(
-                    item => item && isTextChannel(item)
+                    item => item && isLockableChannel(item)
                 );
 
-                let completed = 0;
-                let failed = 0;
+                const reply = await channel.send('🔒');
 
                 for (const target of targets.values()) {
                     try {
                         await applyLock(target);
-                        completed++;
                     } catch (error) {
-                        failed++;
                         console.error(
                             `[JURUKAI SERVERLOCK] ${target.id}:`,
                             error
@@ -319,36 +280,36 @@ export default {
                     }
                 }
 
-                return message.channel.send({
-                    embeds: [
-                        embed(
-                            failed ? COLORS.warning : COLORS.success,
-                            failed ? EMOJIS.warning : EMOJIS.approve,
-                            `Server lock completed.\n\n**Locked:** ${completed} channels\n**Failed:** ${failed} channels`
-                        )
-                    ]
-                });
+                return;
             }
 
-            // UNLOCK ALL SERVER TEXT CHANNELS
+            // UNLOCK ALL SERVER CHANNELS
             if (command === 'serverunlock') {
                 const channels = await guild.channels.fetch();
 
-                let completed = 0;
-                let failed = 0;
+                let currentRestored = false;
+
+                // Restore the command channel first so the bot can reply.
+                if (isLockableChannel(channel)) {
+                    currentRestored = await restoreBackup(channel, 'lock');
+                }
+
+                let restored = currentRestored;
 
                 for (const target of channels.values()) {
-                    if (!target || !isTextChannel(target)) continue;
+                    if (
+                        !target ||
+                        !isLockableChannel(target) ||
+                        target.id === channel.id
+                    ) {
+                        continue;
+                    }
 
                     try {
-                        const restored = await restoreBackup(
-                            target,
-                            'lock'
-                        );
-
-                        if (restored) completed++;
+                        if (await restoreBackup(target, 'lock')) {
+                            restored = true;
+                        }
                     } catch (error) {
-                        failed++;
                         console.error(
                             `[JURUKAI SERVERUNLOCK] ${target.id}:`,
                             error
@@ -356,54 +317,56 @@ export default {
                     }
                 }
 
-                return message.channel.send({
-                    embeds: [
-                        embed(
-                            failed ? COLORS.warning : COLORS.success,
-                            failed ? EMOJIS.warning : EMOJIS.approve,
-                            `Server unlock completed.\n\n**Restored:** ${completed} channels\n**Failed:** ${failed} channels`
-                        )
-                    ]
-                });
+                if (currentRestored) {
+                    return channel.send('🔓');
+                }
+
+                if (restored) {
+                    return channel.send('🔓');
+                }
+
+                return sendWarning(
+                    channel,
+                    'There are no saved server locks to undo.'
+                );
             }
 
             // HIDE CURRENT CHANNEL
             if (command === 'hide') {
-                await applyHide(channel);
-
-                return message.channel.send({
+                const reply = await channel.send({
                     embeds: [
-                        embed(
+                        makeEmbed(
                             COLORS.success,
                             EMOJIS.approve,
                             `${channel} has been hidden from @everyone.`
                         )
                     ]
                 });
+
+                try {
+                    await applyHide(channel);
+                } catch (error) {
+                    await reply.delete().catch(() => {});
+                    throw error;
+                }
+
+                return;
             }
 
             // UNHIDE CURRENT CHANNEL
             if (command === 'uhide') {
-                const restored = await restoreBackup(
-                    channel,
-                    'hide'
-                );
+                const restored = await restoreBackup(channel, 'hide');
 
                 if (!restored) {
-                    return message.channel.send({
-                        embeds: [
-                            embed(
-                                COLORS.warning,
-                                EMOJIS.warning,
-                                'This channel does not have a saved hide to undo.'
-                            )
-                        ]
-                    });
+                    return sendWarning(
+                        channel,
+                        'This channel does not have a saved hide to undo.'
+                    );
                 }
 
-                return message.channel.send({
+                return channel.send({
                     embeds: [
-                        embed(
+                        makeEmbed(
                             COLORS.success,
                             EMOJIS.approve,
                             `${channel} is visible again with its previous permissions restored.`
@@ -411,19 +374,13 @@ export default {
                     ]
                 });
             }
-
         } catch (error) {
             console.error('[JURUKAI CHANNEL CONTROL] Error:', error);
 
-            return message.channel.send({
-                embeds: [
-                    embed(
-                        COLORS.error,
-                        EMOJIS.deny,
-                        'The channel operation failed. Check my permissions and try again.'
-                    )
-                ]
-            });
+            return sendError(
+                channel,
+                'The channel operation failed. Check my permissions and try again.'
+            );
         }
     }
 };
