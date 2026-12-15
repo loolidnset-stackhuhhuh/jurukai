@@ -58,7 +58,9 @@ async function initializeTable() {
 
 async function saveBackup(channel, action) {
     const db = getDatabase();
-    const existing = channel.permissionOverwrites.cache.get(channel.guild.id);
+    const existing = channel.permissionOverwrites.cache.get(
+        channel.guild.id
+    );
 
     await db.query(`
         INSERT INTO channel_permission_backups (
@@ -225,7 +227,7 @@ export default {
         try {
             await initializeTable();
 
-            // LOCK CURRENT CHANNEL
+            // LOCK CURRENT CHANNEL: react first, then apply the lock.
             if (command === 'lock') {
                 if (!isLockableChannel(channel)) {
                     return sendWarning(
@@ -234,19 +236,23 @@ export default {
                     );
                 }
 
-                const reply = await channel.send('🔒');
+                await message.react('🔒');
 
                 try {
                     await applyLock(channel);
                 } catch (error) {
-                    await reply.delete().catch(() => {});
+                    const reaction = message.reactions.cache.find(
+                        item => item.emoji.name === '🔒'
+                    );
+
+                    await reaction?.users.remove(client.user.id).catch(() => {});
                     throw error;
                 }
 
                 return;
             }
 
-            // UNLOCK CURRENT CHANNEL
+            // UNLOCK CURRENT CHANNEL: restore, then react.
             if (command === 'unlock') {
                 const restored = await restoreBackup(channel, 'lock');
 
@@ -257,17 +263,17 @@ export default {
                     );
                 }
 
-                return channel.send('🔓');
+                return message.react('🔓');
             }
 
-            // LOCK ALL SERVER TEXT, ANNOUNCEMENT, AND FORUM CHANNELS
+            // LOCK ALL SERVER CHANNELS.
             if (command === 'serverlock') {
                 const channels = await guild.channels.fetch();
                 const targets = channels.filter(
                     item => item && isLockableChannel(item)
                 );
 
-                const reply = await channel.send('🔒');
+                await message.react('🔒');
 
                 for (const target of targets.values()) {
                     try {
@@ -283,18 +289,15 @@ export default {
                 return;
             }
 
-            // UNLOCK ALL SERVER CHANNELS
+            // UNLOCK ALL SERVER CHANNELS.
             if (command === 'serverunlock') {
                 const channels = await guild.channels.fetch();
+                let restored = false;
 
-                let currentRestored = false;
-
-                // Restore the command channel first so the bot can reply.
+                // Restore the command channel first.
                 if (isLockableChannel(channel)) {
-                    currentRestored = await restoreBackup(channel, 'lock');
+                    restored = await restoreBackup(channel, 'lock');
                 }
-
-                let restored = currentRestored;
 
                 for (const target of channels.values()) {
                     if (
@@ -317,21 +320,17 @@ export default {
                     }
                 }
 
-                if (currentRestored) {
-                    return channel.send('🔓');
+                if (!restored) {
+                    return sendWarning(
+                        channel,
+                        'There are no saved server locks to undo.'
+                    );
                 }
 
-                if (restored) {
-                    return channel.send('🔓');
-                }
-
-                return sendWarning(
-                    channel,
-                    'There are no saved server locks to undo.'
-                );
+                return message.react('🔓');
             }
 
-            // HIDE CURRENT CHANNEL
+            // HIDE CURRENT CHANNEL.
             if (command === 'hide') {
                 const reply = await channel.send({
                     embeds: [
@@ -353,7 +352,7 @@ export default {
                 return;
             }
 
-            // UNHIDE CURRENT CHANNEL
+            // UNHIDE CURRENT CHANNEL.
             if (command === 'uhide') {
                 const restored = await restoreBackup(channel, 'hide');
 
