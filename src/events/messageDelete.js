@@ -4,6 +4,7 @@ import {
     sendLog,
     createLogEmbed
 } from '../services/loggingService.js';
+import { getServerSetup } from '../database/serverSetup.js';
 
 function shorten(value, limit = 1000) {
     if (!value) return '*No message content available.*';
@@ -17,6 +18,16 @@ export default {
 
     async execute(message, client) {
         if (!message.guild) return;
+
+        // Ignore deletions inside the configured logs channel.
+        const settings = await getServerSetup(message.guild.id).catch(() => null);
+
+        if (
+            settings?.logs_channel_id &&
+            message.channelId === settings.logs_channel_id
+        ) {
+            return;
+        }
 
         let deletedMessage = message;
 
