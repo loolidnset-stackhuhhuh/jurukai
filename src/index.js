@@ -1,5 +1,6 @@
 
 import 'dotenv/config';
+import { createServer } from 'node:http';
 
 import {
     Client,
@@ -59,6 +60,62 @@ const client = new Client({
         GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.GuildVoiceStates
     ]
+});
+
+// ==========================================
+// STATUS API
+// ==========================================
+
+const HTTP_PORT = Number(process.env.PORT || 25513);
+
+const statusServer = createServer((request, response) => {
+    response.setHeader('Access-Control-Allow-Origin', '*');
+    response.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    if (request.method === 'OPTIONS') {
+        response.writeHead(204);
+        response.end();
+        return;
+    }
+
+    if (
+        request.method !== 'GET' ||
+        !['/api/status', '/health'].includes(request.url)
+    ) {
+        response.writeHead(404, {
+            'Content-Type': 'application/json'
+        });
+
+        response.end(JSON.stringify({
+            error: 'Not found'
+        }));
+
+        return;
+    }
+
+    const ready = client.isReady();
+
+    const status = {
+        service: 'Jurukai',
+        status: ready ? 'online' : 'offline',
+        bot_ready: ready,
+        uptime_seconds: Math.floor(process.uptime()),
+        guilds: ready ? client.guilds.cache.size : 0,
+        latency_ms: ready ? Math.round(client.ws.ping) : null,
+        checked_at: new Date().toISOString()
+    };
+
+    response.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+    });
+
+    response.end(JSON.stringify(status));
+});
+
+statusServer.listen(HTTP_PORT, '0.0.0.0', () => {
+    console.log(`[JURUKAI STATUS] API listening on port ${HTTP_PORT}`);
 });
 
 // ==========================================
@@ -124,7 +181,6 @@ client.once(Events.ClientReady, readyClient => {
     updatePresence();
     startActivityRotation();
 
-    // Start automatic giveaway checks.
     startGiveawayScheduler(client);
 
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
