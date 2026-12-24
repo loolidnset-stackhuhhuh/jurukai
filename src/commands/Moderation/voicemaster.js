@@ -57,20 +57,21 @@ function createInterfaceEmbed(guild) {
             name: 'VoiceMaster Interface',
             iconURL: guild.iconURL({ size: 256 }) || undefined
         })
+        .setThumbnail('attachment://IMG_2862.png')
         .setDescription('Use the buttons below to control your voice channel.')
         .addFields({
             name: 'Button Usage',
             value: [
-                '<:zlock_vc:1585681689378693130> **Lock** — Prevent members from joining.',
-                '<:zunlock_vc:1585681824494125208> **Unlock** — Allow members to join.',
-                '<:zadd_vc:1585682386476081262> **Permit** — Allow a member to join.',
-                '<:zdisconnect_vc:1585682789737697431> **Disconnect** — Disconnect a member.',
-                '<:zban_vc:1585682892691083264> **Ban** — Block a member from your room.',
-                '<:zclaim_vc:1585682928615166032> **Claim** — Claim an unowned room.',
-                '<:ztransfer_vc:1585682970432512081> **Transfer** — Transfer room ownership.',
-                '<:zrename_cc:1585683005807271976> **Rename** — Change your room name.',
-                '<:zlimit_vc:1585683037679517817> **Limit** — Set your room user limit.',
-                '<:zinfo_vc:1585683080692375552> **Information** — View room information.'
+                '<:zlock_vc:1585681689378693130> **Lock**',
+                '<:zunlock_vc:1585681824494125208> **Unlock**',
+                '<:zadd_vc:1585682386476081262> **Permit**',
+                '<:zdisconnect_vc:1585682789737697431> **Disconnect**',
+                '<:zban_vc:1585682892691083264> **Ban**',
+                '<:zclaim_vc:1585682928615166032> **Claim**',
+                '<:ztransfer_vc:1585682970432512081> **Transfer**',
+                '<:zrename_cc:1585683005807271976> **Rename**',
+                '<:zlimit_vc:1585683037679517817> **Limit**',
+                '<:zinfo_vc:1585683080692375552> **Information**'
             ].join('\n')
         });
 }
