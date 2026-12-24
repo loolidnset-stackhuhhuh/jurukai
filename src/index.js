@@ -1,6 +1,8 @@
 
 import 'dotenv/config';
 import { createServer } from 'node:http';
+import { lookup } from 'node:dns/promises';
+import tls from 'node:tls';
 
 import {
     Client,
@@ -24,7 +26,7 @@ import { initializeVoiceMasterDatabase } from './database/voicemaster.js';
 import { startGiveawayScheduler } from './services/giveawayService.js';
 
 // ==========================================
-// JURUKAI PRESENCE SETTINGS
+// PRESENCE SETTINGS
 // ==========================================
 
 const PRESENCE_SETTINGS = {
@@ -62,6 +64,68 @@ const client = new Client({
         GatewayIntentBits.GuildVoiceStates
     ]
 });
+
+// ==========================================
+// NETWORK DIAGNOSTIC
+// ==========================================
+
+async function testDiscordConnection() {
+    const host = 'gateway.discord.gg';
+
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('[NETWORK TEST] Testing Discord connectivity...');
+    console.log(`[NETWORK TEST] Target: ${host}:443`);
+
+    try {
+        const addresses = await Promise.race([
+            lookup(host, { all: true }),
+            new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('DNS lookup timed out')), 10000)
+            )
+        ]);
+
+        console.log('[NETWORK TEST] DNS SUCCESS:', addresses);
+
+    } catch (error) {
+        console.error('[NETWORK TEST] DNS FAILED:', error.message);
+        return;
+    }
+
+    try {
+        await new Promise((resolve, reject) => {
+            const socket = tls.connect({
+                host,
+                port: 443,
+                servername: host,
+                rejectUnauthorized: true
+            });
+
+            const timeout = setTimeout(() => {
+                socket.destroy();
+                reject(new Error('TLS connection timed out after 10 seconds'));
+            }, 10000);
+
+            socket.once('secureConnect', () => {
+                clearTimeout(timeout);
+                console.log('[NETWORK TEST] TLS SUCCESS');
+                console.log('[NETWORK TEST] Secure connection to Discord established.');
+                socket.end();
+                resolve();
+            });
+
+            socket.once('error', error => {
+                clearTimeout(timeout);
+                reject(error);
+            });
+        });
+
+    } catch (error) {
+        console.error('[NETWORK TEST] TLS FAILED:', error.message);
+    }
+
+    console.log('[NETWORK TEST] Diagnostic finished.');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+}
 
 // ==========================================
 // DISCORD CONNECTION DIAGNOSTICS
@@ -126,16 +190,18 @@ const statusServer = createServer((request, response) => {
             'Content-Type': 'application/json'
         });
 
-        response.end(JSON.stringify({
-            error: 'Not found'
-        }));
-
+        response.end(JSON.stringify({ error: 'Not found' }));
         return;
     }
 
     const ready = client.isReady();
 
-    const status = {
+    response.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+    });
+
+    response.end(JSON.stringify({
         service: 'Jurukai',
         status: ready ? 'online' : 'offline',
         bot_ready: ready,
@@ -143,14 +209,7 @@ const statusServer = createServer((request, response) => {
         guilds: ready ? client.guilds.cache.size : 0,
         latency_ms: ready ? Math.round(client.ws.ping) : null,
         checked_at: new Date().toISOString()
-    };
-
-    response.writeHead(200, {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store'
-    });
-
-    response.end(JSON.stringify(status));
+    }));
 });
 
 statusServer.listen(HTTP_PORT, '0.0.0.0', () => {
@@ -181,12 +240,11 @@ function updatePresence() {
         PRESENCE_SETTINGS.activitiesEnabled &&
         PRESENCE_SETTINGS.activities.length > 0
     ) {
-        const selectedActivity =
+        activities.push(
             PRESENCE_SETTINGS.activities[
                 activityIndex % PRESENCE_SETTINGS.activities.length
-            ];
-
-        activities.push(selectedActivity);
+            ]
+        );
     }
 
     client.user.setPresence({
@@ -196,16 +254,12 @@ function updatePresence() {
 }
 
 function startActivityRotation() {
-    if (activityRotation) {
-        clearInterval(activityRotation);
-    }
+    if (activityRotation) clearInterval(activityRotation);
 
     if (
         !PRESENCE_SETTINGS.activitiesEnabled ||
         PRESENCE_SETTINGS.activities.length <= 1
-    ) {
-        return;
-    }
+    ) return;
 
     activityRotation = setInterval(() => {
         activityIndex =
@@ -221,7 +275,6 @@ client.once(Events.ClientReady, readyClient => {
 
     updatePresence();
     startActivityRotation();
-
     startGiveawayScheduler(client);
 
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
@@ -271,10 +324,11 @@ async function startBot() {
         await loadEvents(client);
 
         console.log('[ALTARE] Commands and events loaded.');
+
+        await testDiscordConnection();
+
         console.log('[ALTARE] Attempting Discord login...');
-
         await client.login(token);
-
         console.log('[ALTARE] Discord login promise resolved.');
 
     } catch (error) {
