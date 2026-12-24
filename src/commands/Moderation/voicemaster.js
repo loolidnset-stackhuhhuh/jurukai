@@ -37,15 +37,12 @@ function createEmbed(color, description) {
 
 function buildHelp(client) {
     return new EmbedBuilder()
-        .setColor(0x282A2E)
+        .setColor(COLORS.info)
         .setAuthor({
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
         })
         .setTitle('Command: vm')
-        .setDescription(
-            'Browse every VoiceMaster command and configuration surface.'
-        )
         .addFields({
             name: ' ',
             value: '```Syntax: ,vm\nExample: ,vm```'
@@ -60,22 +57,20 @@ function createInterfaceEmbed(guild) {
             name: 'VoiceMaster Interface',
             iconURL: guild.iconURL({ size: 256 }) || undefined
         })
-        .setDescription(
-            'Use the buttons below to control your voice channel.'
-        )
+        .setDescription('Use the buttons below to control your voice channel.')
         .addFields({
             name: 'Button Usage',
             value: [
-                '**Lock** — Prevent members from joining.',
-                '**Unlock** — Allow members to join.',
-                '**Permit** — Allow a specific member to join.',
-                '**Disconnect** — Disconnect a member.',
-                '**Ban** — Block a member from your room.',
-                '**Claim** — Claim an unowned room.',
-                '**Transfer** — Transfer room ownership.',
-                '**Rename** — Change your room name.',
-                '**Limit** — Set your room user limit.',
-                '**Information** — View room information.'
+                '<:zlock_vc:1585681689378693130> **Lock** — Prevent members from joining.',
+                '<:zunlock_vc:1585681824494125208> **Unlock** — Allow members to join.',
+                '<:zadd_vc:1585682386476081262> **Permit** — Allow a member to join.',
+                '<:zdisconnect_vc:1585682789737697431> **Disconnect** — Disconnect a member.',
+                '<:zban_vc:1585682892691083264> **Ban** — Block a member from your room.',
+                '<:zclaim_vc:1585682928615166032> **Claim** — Claim an unowned room.',
+                '<:ztransfer_vc:1585682970432512081> **Transfer** — Transfer room ownership.',
+                '<:zrename_cc:1585683005807271976> **Rename** — Change your room name.',
+                '<:zlimit_vc:1585683037679517817> **Limit** — Set your room user limit.',
+                '<:zinfo_vc:1585683080692375552> **Information** — View room information.'
             ].join('\n')
         });
 }
@@ -85,31 +80,31 @@ function createInterfaceButtons() {
         new ButtonBuilder()
             .setCustomId('vm_lock')
             .setLabel('Lock')
-            .setEmoji('🔒')
+            .setEmoji('<:zlock_vc:1585681689378693130>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_unlock')
             .setLabel('Unlock')
-            .setEmoji('🔓')
+            .setEmoji('<:zunlock_vc:1585681824494125208>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_permit')
             .setLabel('Permit')
-            .setEmoji('✓')
+            .setEmoji('<:zadd_vc:1585682386476081262>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_disconnect')
             .setLabel('Disconnect')
-            .setEmoji('✕')
+            .setEmoji('<:zdisconnect_vc:1585682789737697431>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_ban')
             .setLabel('Ban')
-            .setEmoji('🚫')
+            .setEmoji('<:zban_vc:1585682892691083264>')
             .setStyle(ButtonStyle.Secondary)
     );
 
@@ -117,31 +112,31 @@ function createInterfaceButtons() {
         new ButtonBuilder()
             .setCustomId('vm_claim')
             .setLabel('Claim')
-            .setEmoji('♛')
+            .setEmoji('<:zclaim_vc:1585682928615166032>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_transfer')
             .setLabel('Transfer')
-            .setEmoji('⇄')
+            .setEmoji('<:ztransfer_vc:1585682970432512081>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_rename')
             .setLabel('Rename')
-            .setEmoji('✎')
+            .setEmoji('<:zrename_cc:1585683005807271976>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_limit')
             .setLabel('Limit')
-            .setEmoji('⊞')
+            .setEmoji('<:zlimit_vc:1585683037679517817>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_information')
             .setLabel('Information')
-            .setEmoji('ⓘ')
+            .setEmoji('<:zinfo_vc:1585683080692375552>')
             .setStyle(ButtonStyle.Secondary)
     );
 
@@ -154,9 +149,9 @@ export default {
     cooldown: 3,
 
     async execute(client, message, args) {
-        const guild = message.guild;
-        if (!guild) return;
+        if (!message.guild) return;
 
+        const guild = message.guild;
         const subcommand = args[0]?.toLowerCase();
 
         if (!subcommand || subcommand === 'help') {
@@ -220,15 +215,6 @@ export default {
                     name: 'Join to Create',
                     type: ChannelType.GuildVoice,
                     parent: category.id,
-                    permissionOverwrites: [
-                        {
-                            id: guild.roles.everyone.id,
-                            allow: [
-                                PermissionFlagsBits.ViewChannel,
-                                PermissionFlagsBits.Connect
-                            ]
-                        }
-                    ],
                     reason: 'Jurukai VoiceMaster join channel'
                 });
 
