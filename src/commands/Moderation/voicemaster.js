@@ -5,7 +5,8 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
-    PermissionFlagsBits
+    PermissionFlagsBits,
+    AttachmentBuilder
 } from 'discord.js';
 
 import {
@@ -210,9 +211,12 @@ export default {
                 });
 
                 await interfaceChannel.send({
-                    embeds: [createInterfaceEmbed(guild)],
-                    components: createInterfaceButtons()
-                });
+    embeds: [createInterfaceEmbed(guild)],
+    components: createInterfaceButtons(),
+    files: [
+        new AttachmentBuilder('./IMG_2862.png')
+    ]
+});
 
                 await saveVoiceMasterSettings({
                     guildId: guild.id,
