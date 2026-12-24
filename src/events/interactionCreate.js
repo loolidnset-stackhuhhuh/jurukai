@@ -5,18 +5,14 @@ import {
     ModalBuilder,
     TextInputBuilder,
     TextInputStyle,
-    ActionRowBuilder,
-    PermissionFlagsBits
+    ActionRowBuilder
 } from 'discord.js';
 
 import {
     getOwnedVoiceMasterRoom,
-    claimVoiceMasterRoom
+    claimVoiceMasterRoom,
+    transferVoiceMasterRoom
 } from '../services/voicemasterService.js';
-
-import {
-    updateVoiceMasterRoomOwner
-} from '../database/voicemaster.js';
 
 const COLORS = {
     info: 0x303030,
@@ -44,13 +40,13 @@ function response(interaction, color, description) {
     });
 }
 
-function createModal(customId, title, label, placeholder, inputId = 'value') {
+function createModal(customId, title, label, placeholder) {
     const modal = new ModalBuilder()
         .setCustomId(customId)
         .setTitle(title);
 
     const input = new TextInputBuilder()
-        .setCustomId(inputId)
+        .setCustomId('value')
         .setLabel(label)
         .setPlaceholder(placeholder)
         .setStyle(TextInputStyle.Short)
@@ -77,7 +73,6 @@ async function getRoomOwner(interaction) {
             COLORS.warning,
             `${EMOJIS.warning} ${result.error}`
         );
-
         return null;
     }
 
@@ -91,17 +86,14 @@ export default {
         if (!interaction.guild || !interaction.member) return;
 
         try {
-            // BUTTON INTERACTIONS
+            // BUTTONS
             if (interaction.isButton()) {
                 const { customId } = interaction;
 
                 if (!customId.startsWith('vm_')) return;
 
-                // Claim an unowned room.
                 if (customId === 'vm_claim') {
-                    const result = await claimVoiceMasterRoom(
-                        interaction.member
-                    );
+                    const result = await claimVoiceMasterRoom(interaction.member);
 
                     if (result.error) {
                         return response(
@@ -118,82 +110,6 @@ export default {
                     );
                 }
 
-                const result = await getRoomOwner(interaction);
-
-                if (!result) return;
-
-                const { channel, room } = result;
-
-                // Lock.
-                if (customId === 'vm_lock') {
-                    await channel.permissionOverwrites.edit(
-                        interaction.guild.roles.everyone,
-                        { Connect: false }
-                    );
-
-                    return response(
-                        interaction,
-                        COLORS.success,
-                        `${EMOJIS.approve} Your voice channel has been locked.`
-                    );
-                }
-
-                // Unlock.
-                if (customId === 'vm_unlock') {
-                    await channel.permissionOverwrites.edit(
-                        interaction.guild.roles.everyone,
-                        { Connect: true }
-                    );
-
-                    return response(
-                        interaction,
-                        COLORS.success,
-                        `${EMOJIS.approve} Your voice channel has been unlocked.`
-                    );
-                }
-
-                // Information.
-                if (customId === 'vm_information') {
-                    const embed = new EmbedBuilder()
-                        .setColor(COLORS.info)
-                        .setTitle('Voice Channel Information')
-                        .addFields(
-                            {
-                                name: 'Channel',
-                                value: `${channel}`,
-                                inline: true
-                            },
-                            {
-                                name: 'Owner',
-                                value: `<@${room.owner_id}>`,
-                                inline: true
-                            },
-                            {
-                                name: 'Members',
-                                value: String(channel.members.size),
-                                inline: true
-                            },
-                            {
-                                name: 'User Limit',
-                                value: channel.userLimit
-                                    ? String(channel.userLimit)
-                                    : 'Unlimited',
-                                inline: true
-                            },
-                            {
-                                name: 'Bitrate',
-                                value: `${Math.round(channel.bitrate / 1000)} kbps`,
-                                inline: true
-                            }
-                        );
-
-                    return interaction.reply({
-                        embeds: [embed],
-                        ephemeral: true
-                    });
-                }
-
-                // Open member input forms.
                 const modalOptions = {
                     vm_permit: [
                         'vm_modal_permit',
@@ -216,7 +132,7 @@ export default {
                     vm_transfer: [
                         'vm_modal_transfer',
                         'Transfer Room Ownership',
-                        'New owner's ID or mention',
+                        "New owner's ID or mention",
                         'Enter the member ID'
                     ],
                     vm_rename: [
@@ -233,14 +149,71 @@ export default {
                     ]
                 };
 
-                const options = modalOptions[customId];
-
-                if (options) {
-                    const [id, title, label, placeholder] = options;
+                if (modalOptions[customId]) {
+                    const [id, title, label, placeholder] = modalOptions[customId];
+                    const result = await getRoomOwner(interaction);
+                    if (!result) return;
 
                     return interaction.showModal(
                         createModal(id, title, label, placeholder)
                     );
+                }
+
+                const result = await getRoomOwner(interaction);
+                if (!result) return;
+
+                const { channel, room } = result;
+
+                if (customId === 'vm_lock') {
+                    await channel.permissionOverwrites.edit(
+                        interaction.guild.roles.everyone,
+                        { Connect: false }
+                    );
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        `${EMOJIS.approve} Your voice channel has been locked.`
+                    );
+                }
+
+                if (customId === 'vm_unlock') {
+                    await channel.permissionOverwrites.edit(
+                        interaction.guild.roles.everyone,
+                        { Connect: true }
+                    );
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        `${EMOJIS.approve} Your voice channel has been unlocked.`
+                    );
+                }
+
+                if (customId === 'vm_information') {
+                    const embed = new EmbedBuilder()
+                        .setColor(COLORS.info)
+                        .setTitle('Voice Channel Information')
+                        .addFields(
+                            { name: 'Channel', value: `${channel}`, inline: true },
+                            { name: 'Owner', value: `<@${room.owner_id}>`, inline: true },
+                            { name: 'Members', value: String(channel.members.size), inline: true },
+                            {
+                                name: 'User Limit',
+                                value: channel.userLimit ? String(channel.userLimit) : 'Unlimited',
+                                inline: true
+                            },
+                            {
+                                name: 'Bitrate',
+                                value: `${Math.round(channel.bitrate / 1000)} kbps`,
+                                inline: true
+                            }
+                        );
+
+                    return interaction.reply({
+                        embeds: [embed],
+                        ephemeral: true
+                    });
                 }
 
                 return response(
@@ -257,18 +230,13 @@ export default {
                 if (!customId.startsWith('vm_modal_')) return;
 
                 const result = await getRoomOwner(interaction);
-
                 if (!result) return;
 
-                const { channel, room } = result;
+                const { channel } = result;
                 const value = interaction.fields.getTextInputValue('value').trim();
 
-                // Rename.
                 if (customId === 'vm_modal_rename') {
-                    if (
-                        value.length < 2 ||
-                        value.length > 100
-                    ) {
+                    if (value.length < 2 || value.length > 100) {
                         return response(
                             interaction,
                             COLORS.warning,
@@ -285,15 +253,10 @@ export default {
                     );
                 }
 
-                // User limit.
                 if (customId === 'vm_modal_limit') {
                     const limit = Number(value);
 
-                    if (
-                        !Number.isInteger(limit) ||
-                        limit < 0 ||
-                        limit > 99
-                    ) {
+                    if (!Number.isInteger(limit) || limit < 0 || limit > 99) {
                         return response(
                             interaction,
                             COLORS.warning,
@@ -340,7 +303,6 @@ export default {
                     );
                 }
 
-                // Permit.
                 if (customId === 'vm_modal_permit') {
                     await channel.permissionOverwrites.edit(target.id, {
                         ViewChannel: true,
@@ -354,7 +316,6 @@ export default {
                     );
                 }
 
-                // Disconnect.
                 if (customId === 'vm_modal_disconnect') {
                     if (target.voice.channelId !== channel.id) {
                         return response(
@@ -375,7 +336,6 @@ export default {
                     );
                 }
 
-                // Ban from room.
                 if (customId === 'vm_modal_ban') {
                     await channel.permissionOverwrites.edit(target.id, {
                         ViewChannel: false,
@@ -395,42 +355,20 @@ export default {
                     );
                 }
 
-                // Transfer ownership.
                 if (customId === 'vm_modal_transfer') {
-                    if (target.voice.channelId !== channel.id) {
-                        return response(
-                            interaction,
-                            COLORS.warning,
-                            `${EMOJIS.warning} The new owner must be in your voice channel.`
-                        );
-                    }
-
-                    await updateVoiceMasterRoomOwner(
-                        channel.id,
+                    const transfer = await transferVoiceMasterRoom(
+                        channel,
+                        interaction.user.id,
                         target.id
                     );
 
-                    await channel.permissionOverwrites.edit(
-                        interaction.user.id,
-                        {
-                            ManageChannels: false,
-                            MoveMembers: false,
-                            MuteMembers: false,
-                            DeafenMembers: false
-                        }
-                    );
-
-                    await channel.permissionOverwrites.edit(
-                        target.id,
-                        {
-                            ViewChannel: true,
-                            Connect: true,
-                            ManageChannels: true,
-                            MoveMembers: true,
-                            MuteMembers: true,
-                            DeafenMembers: true
-                        }
-                    );
+                    if (transfer.error) {
+                        return response(
+                            interaction,
+                            COLORS.warning,
+                            `${EMOJIS.warning} ${transfer.error}`
+                        );
+                    }
 
                     return response(
                         interaction,
@@ -439,12 +377,8 @@ export default {
                     );
                 }
             }
-
         } catch (error) {
-            console.error(
-                '[JURUKAI VOICEMASTER] Interaction failed:',
-                error
-            );
+            console.error('[JURUKAI VOICEMASTER] Interaction failed:', error);
 
             const errorResponse = {
                 embeds: [
