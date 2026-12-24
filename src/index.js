@@ -19,6 +19,7 @@ import { initializeTempBanDatabase } from './database/tempban.js';
 import { initializeAutoRoleDatabase } from './database/autorole.js';
 import { initializeGiveawayDatabase } from './database/giveaways.js';
 import { initializeServerSetupDatabase } from './database/serverSetup.js';
+import { initializeVoiceMasterDatabase } from './database/voicemaster.js';
 
 import { startGiveawayScheduler } from './services/giveawayService.js';
 
@@ -218,6 +219,7 @@ async function startBot() {
         await initializeAutoRoleDatabase();
         await initializeGiveawayDatabase();
         await initializeServerSetupDatabase();
+        await initializeVoiceMasterDatabase();
 
         await loadCommands(client);
         await loadEvents(client);
