@@ -6,6 +6,10 @@ import {
     createLogEmbed
 } from '../services/loggingService.js';
 
+import {
+    handleVoiceMasterState
+} from '../services/voicemasterService.js';
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function findAuditEntry(guild, action, userId, changeType = null) {
@@ -32,11 +36,22 @@ export default {
     name: Events.VoiceStateUpdate,
 
     async execute(oldState, newState, client) {
-        const guild = newState.guild;
+        const guild = newState.guild || oldState.guild;
         const member = newState.member || oldState.member;
 
         if (!guild || !member || member.user.bot) return;
 
+        // VoiceMaster runs independently of moderation logging.
+        try {
+            await handleVoiceMasterState(oldState, newState);
+        } catch (error) {
+            console.error(
+                '[JURUKAI VOICEMASTER] Voice state handling failed:',
+                error
+            );
+        }
+
+        // Existing voice moderation logging.
         try {
             const userId = member.id;
 
@@ -209,7 +224,6 @@ export default {
                     )
                 );
             }
-
         } catch (error) {
             console.error(
                 '[JURUKAI LOGGING] Voice moderation logging failed:',
