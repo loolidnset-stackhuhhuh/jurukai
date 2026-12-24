@@ -48,16 +48,13 @@ function buildHelp(client) {
         )
         .addFields({
             name: ' ',
-            value: '```Syntax: ,vm\nExample: ,vm```',
-            inline: false
+            value: '```Syntax: ,vm\nExample: ,vm```'
         })
-        .setFooter({
-            text: 'Jurukai Help'
-        });
+        .setFooter({ text: 'Jurukai Help' });
 }
 
 function createInterfaceEmbed(guild) {
-    const embed = new EmbedBuilder()
+    return new EmbedBuilder()
         .setColor(COLORS.info)
         .setAuthor({
             name: 'VoiceMaster Interface',
@@ -81,22 +78,20 @@ function createInterfaceEmbed(guild) {
                 '**Information** — View room information.'
             ].join('\n')
         });
-
-    return embed;
 }
 
-function createInterfaceButtons() 
+function createInterfaceButtons() {
     const rowOne = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setCustomId('vm_lock')
             .setLabel('Lock')
-            .setEmoji('▣')
+            .setEmoji('🔒')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_unlock')
             .setLabel('Unlock')
-            .setEmoji('▢')
+            .setEmoji('🔓')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
@@ -108,13 +103,13 @@ function createInterfaceButtons()
         new ButtonBuilder()
             .setCustomId('vm_disconnect')
             .setLabel('Disconnect')
-            .setEmoji('×')
+            .setEmoji('✕')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_ban')
             .setLabel('Ban')
-            .setEmoji('⊘')
+            .setEmoji('🚫')
             .setStyle(ButtonStyle.Secondary)
     );
 
@@ -152,15 +147,24 @@ function createInterfaceButtons()
 
     return [rowOne, rowTwo];
 }
-        // ,vm command catalog
-                // ,vm command catalog
+
+export default {
+    name: 'vm',
+    aliases: ['voicemaster'],
+    cooldown: 3,
+
+    async execute(client, message, args) {
+        const guild = message.guild;
+        if (!guild) return;
+
+        const subcommand = args[0]?.toLowerCase();
+
         if (!subcommand || subcommand === 'help') {
             return message.channel.send({
                 embeds: [buildHelp(client)]
             });
         }
-        
-        // ,vm setup
+
         if (subcommand === 'setup') {
             const existing = await getVoiceMasterSettings(guild.id);
 
@@ -251,7 +255,6 @@ function createInterfaceButtons()
                         )
                     ]
                 });
-
             } catch (error) {
                 console.error('[JURUKAI VOICEMASTER] Setup failed:', error);
 
@@ -270,7 +273,6 @@ function createInterfaceButtons()
             }
         }
 
-        // ,vm info
         if (subcommand === 'info') {
             const settings = await getVoiceMasterSettings(guild.id);
 
@@ -288,7 +290,6 @@ function createInterfaceButtons()
             const category = guild.channels.cache.get(settings.category_id);
             const interfaceChannel = guild.channels.cache.get(settings.interface_channel_id);
             const joinChannel = guild.channels.cache.get(settings.join_channel_id);
-
             const rooms = await getGuildVoiceMasterRooms(guild.id);
 
             return message.channel.send({
@@ -327,7 +328,6 @@ function createInterfaceButtons()
             });
         }
 
-        // ,vm disable
         if (subcommand === 'disable') {
             const settings = await getVoiceMasterSettings(guild.id);
 
@@ -371,7 +371,6 @@ function createInterfaceButtons()
                         )
                     ]
                 });
-
             } catch (error) {
                 console.error('[JURUKAI VOICEMASTER] Disable failed:', error);
 
