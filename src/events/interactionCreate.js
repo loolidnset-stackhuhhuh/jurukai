@@ -27,6 +27,22 @@ const EMOJIS = {
     deny: '<:deny:1562121610813513871>'
 };
 
+const VOICE_REGIONS = [
+    'auto',
+    'brazil',
+    'hongkong',
+    'india',
+    'japan',
+    'rotterdam',
+    'singapore',
+    'southafrica',
+    'sydney',
+    'us-central',
+    'us-east',
+    'us-south',
+    'us-west'
+];
+
 function createEmbed(color, description) {
     return new EmbedBuilder()
         .setColor(color)
@@ -64,6 +80,20 @@ function getUserId(value) {
     return value.replace(/[<@!>]/g, '').trim();
 }
 
+function getMaximumBitrate(guild) {
+    if (Number.isFinite(guild.maximumBitrate)) {
+        return guild.maximumBitrate;
+    }
+
+    const tier = String(guild.premiumTier).toLowerCase();
+
+    if (tier.includes('tier_3') || tier === '3') return 384000;
+    if (tier.includes('tier_2') || tier === '2') return 256000;
+    if (tier.includes('tier_1') || tier === '1') return 128000;
+
+    return 96000;
+}
+
 async function getRoomOwner(interaction) {
     const result = await getOwnedVoiceMasterRoom(interaction.member);
 
@@ -79,6 +109,43 @@ async function getRoomOwner(interaction) {
     return result;
 }
 
+async function fetchTarget(interaction, value) {
+    const userId = getUserId(value);
+
+    if (!/^\d{17,20}$/.test(userId)) {
+        await response(
+            interaction,
+            COLORS.warning,
+            `${EMOJIS.warning} Enter a valid Discord member ID or mention.`
+        );
+        return null;
+    }
+
+    if (userId === interaction.user.id) {
+        await response(
+            interaction,
+            COLORS.warning,
+            `${EMOJIS.warning} You cannot use this action on yourself.`
+        );
+        return null;
+    }
+
+    const target = await interaction.guild.members
+        .fetch(userId)
+        .catch(() => null);
+
+    if (!target) {
+        await response(
+            interaction,
+            COLORS.warning,
+            `${EMOJIS.warning} That member could not be found in this server.`
+        );
+        return null;
+    }
+
+    return target;
+}
+
 export default {
     name: Events.InteractionCreate,
 
@@ -86,7 +153,7 @@ export default {
         if (!interaction.guild || !interaction.member) return;
 
         try {
-            // BUTTONS
+            // VOICEMASTER BUTTONS
             if (interaction.isButton()) {
                 const { customId } = interaction;
 
@@ -146,11 +213,48 @@ export default {
                         'Set Your Room Limit',
                         'User limit (0–99)',
                         'Enter 0 for unlimited'
+                    ],
+                    vm_bitrate: [
+                        'vm_modal_bitrate',
+                        'Set Room Bitrate',
+                        'Bitrate in kbps',
+                        'Enter a bitrate, such as 64'
+                    ],
+                    vm_region: [
+                        'vm_modal_region',
+                        'Set Room Region',
+                        'Region or auto',
+                        'Example: us-east or auto'
+                    ],
+                    vm_unban: [
+                        'vm_modal_unban',
+                        'Unban a Member',
+                        'Member ID or mention',
+                        'Enter the member ID'
+                    ],
+                    vm_allow: [
+                        'vm_modal_allow',
+                        'Allow a Member',
+                        'Member ID or mention',
+                        'Enter the member ID'
+                    ],
+                    vm_deny: [
+                        'vm_modal_deny',
+                        'Deny a Member',
+                        'Member ID or mention',
+                        'Enter the member ID'
+                    ],
+                    vm_revoke: [
+                        'vm_modal_revoke',
+                        'Remove Member Access',
+                        'Member ID or mention',
+                        'Enter the member ID'
                     ]
                 };
 
                 if (modalOptions[customId]) {
                     const [id, title, label, placeholder] = modalOptions[customId];
+
                     const result = await getRoomOwner(interaction);
                     if (!result) return;
 
@@ -162,13 +266,13 @@ export default {
                 const result = await getRoomOwner(interaction);
                 if (!result) return;
 
-                const { channel, room } = result;
+                const { channel } = result;
+                const everyone = interaction.guild.roles.everyone;
 
                 if (customId === 'vm_lock') {
-                    await channel.permissionOverwrites.edit(
-                        interaction.guild.roles.everyone,
-                        { Connect: false }
-                    );
+                    await channel.permissionOverwrites.edit(everyone, {
+                        Connect: false
+                    });
 
                     return response(
                         interaction,
@@ -178,15 +282,55 @@ export default {
                 }
 
                 if (customId === 'vm_unlock') {
-                    await channel.permissionOverwrites.edit(
-                        interaction.guild.roles.everyone,
-                        { Connect: true }
-                    );
+                    await channel.permissionOverwrites.edit(everyone, {
+                        Connect: true
+                    });
 
                     return response(
                         interaction,
                         COLORS.success,
                         `${EMOJIS.approve} Your voice channel has been unlocked.`
+                    );
+                }
+
+                if (customId === 'vm_hide') {
+                    await channel.permissionOverwrites.edit(everyone, {
+                        ViewChannel: false
+                    });
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        `${EMOJIS.approve} Your room is now hidden from other members.`
+                    );
+                }
+
+                if (customId === 'vm_unhide') {
+                    await channel.permissionOverwrites.edit(everyone, {
+                        ViewChannel: true
+                    });
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        `${EMOJIS.approve} Your room is visible again.`
+                    );
+                }
+
+                if (customId === 'vm_chat') {
+                    const overwrite = channel.permissionOverwrites.cache.get(everyone.id);
+                    const chatIsAllowed = overwrite?.allow.has('SendMessages') ?? true;
+
+                    await channel.permissionOverwrites.edit(everyone, {
+                        SendMessages: !chatIsAllowed
+                    });
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        chatIsAllowed
+                            ? `${EMOJIS.approve} Room text chat has been disabled for everyone else.`
+                            : `${EMOJIS.approve} Room text chat has been enabled.`
                     );
                 }
 
@@ -196,16 +340,23 @@ export default {
                         .setTitle('Voice Channel Information')
                         .addFields(
                             { name: 'Channel', value: `${channel}`, inline: true },
-                            { name: 'Owner', value: `<@${room.owner_id}>`, inline: true },
+                            { name: 'Owner', value: `<@${result.room.owner_id}>`, inline: true },
                             { name: 'Members', value: String(channel.members.size), inline: true },
                             {
                                 name: 'User Limit',
-                                value: channel.userLimit ? String(channel.userLimit) : 'Unlimited',
+                                value: channel.userLimit
+                                    ? String(channel.userLimit)
+                                    : 'Unlimited',
                                 inline: true
                             },
                             {
                                 name: 'Bitrate',
                                 value: `${Math.round(channel.bitrate / 1000)} kbps`,
+                                inline: true
+                            },
+                            {
+                                name: 'Region',
+                                value: channel.rtcRegion || 'Automatic',
                                 inline: true
                             }
                         );
@@ -223,7 +374,7 @@ export default {
                 );
             }
 
-            // MODAL SUBMISSIONS
+            // VOICEMASTER MODALS
             if (interaction.isModalSubmit()) {
                 const { customId } = interaction;
 
@@ -233,7 +384,9 @@ export default {
                 if (!result) return;
 
                 const { channel } = result;
-                const value = interaction.fields.getTextInputValue('value').trim();
+                const value = interaction.fields
+                    .getTextInputValue('value')
+                    .trim();
 
                 if (customId === 'vm_modal_rename') {
                     if (value.length < 2 || value.length > 100) {
@@ -273,37 +426,53 @@ export default {
                     );
                 }
 
-                const userId = getUserId(value);
+                if (customId === 'vm_modal_bitrate') {
+                    const bitrate = Number(value);
+                    const maximum = getMaximumBitrate(interaction.guild) / 1000;
 
-                if (!/^\d{17,20}$/.test(userId)) {
+                    if (!Number.isInteger(bitrate) || bitrate < 8 || bitrate > maximum) {
+                        return response(
+                            interaction,
+                            COLORS.warning,
+                            `${EMOJIS.warning} Enter a whole number between **8 and ${maximum} kbps** for this server.`
+                        );
+                    }
+
+                    await channel.setBitrate(bitrate * 1000);
+
                     return response(
                         interaction,
-                        COLORS.warning,
-                        `${EMOJIS.warning} Enter a valid Discord member ID or mention.`
+                        COLORS.success,
+                        `${EMOJIS.approve} Your room bitrate is now **${bitrate} kbps**.`
                     );
                 }
 
-                if (userId === interaction.user.id) {
+                if (customId === 'vm_modal_region') {
+                    const region = value.toLowerCase();
+
+                    if (!VOICE_REGIONS.includes(region)) {
+                        return response(
+                            interaction,
+                            COLORS.warning,
+                            `${EMOJIS.warning} That region is not supported. Use **auto** or a listed Discord voice region such as **us-east**, **us-west**, **singapore**, or **sydney**.`
+                        );
+                    }
+
+                    await channel.setRTCRegion(
+                        region === 'auto' ? null : region
+                    );
+
                     return response(
                         interaction,
-                        COLORS.warning,
-                        `${EMOJIS.warning} You cannot use this action on yourself.`
+                        COLORS.success,
+                        `${EMOJIS.approve} Your room region is now **${region === 'auto' ? 'Automatic' : region}**.`
                     );
                 }
 
-                const target = await interaction.guild.members
-                    .fetch(userId)
-                    .catch(() => null);
+                const target = await fetchTarget(interaction, value);
+                if (!target) return;
 
-                if (!target) {
-                    return response(
-                        interaction,
-                        COLORS.warning,
-                        `${EMOJIS.warning} That member could not be found in this server.`
-                    );
-                }
-
-                if (customId === 'vm_modal_permit') {
+                if (customId === 'vm_modal_permit' || customId === 'vm_modal_allow') {
                     await channel.permissionOverwrites.edit(target.id, {
                         ViewChannel: true,
                         Connect: true
@@ -312,7 +481,36 @@ export default {
                     return response(
                         interaction,
                         COLORS.success,
-                        `${EMOJIS.approve} ${target} can now join your voice channel.`
+                        `${EMOJIS.approve} ${target} can now view and join your voice channel.`
+                    );
+                }
+
+                if (customId === 'vm_modal_deny' || customId === 'vm_modal_ban') {
+                    await channel.permissionOverwrites.edit(target.id, {
+                        ViewChannel: false,
+                        Connect: false
+                    });
+
+                    if (target.voice.channelId === channel.id) {
+                        await target.voice.disconnect(
+                            'Removed from VoiceMaster room'
+                        ).catch(() => {});
+                    }
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        `${EMOJIS.approve} ${target} has been denied access to your voice channel.`
+                    );
+                }
+
+                if (customId === 'vm_modal_unban' || customId === 'vm_modal_revoke') {
+                    await channel.permissionOverwrites.delete(target.id).catch(() => {});
+
+                    return response(
+                        interaction,
+                        COLORS.success,
+                        `${EMOJIS.approve} ${target}'s individual room permission has been removed.`
                     );
                 }
 
@@ -333,25 +531,6 @@ export default {
                         interaction,
                         COLORS.success,
                         `${EMOJIS.approve} ${target} has been disconnected.`
-                    );
-                }
-
-                if (customId === 'vm_modal_ban') {
-                    await channel.permissionOverwrites.edit(target.id, {
-                        ViewChannel: false,
-                        Connect: false
-                    });
-
-                    if (target.voice.channelId === channel.id) {
-                        await target.voice.disconnect(
-                            'Banned from VoiceMaster room'
-                        ).catch(() => {});
-                    }
-
-                    return response(
-                        interaction,
-                        COLORS.success,
-                        `${EMOJIS.approve} ${target} has been banned from your voice channel.`
                     );
                 }
 
