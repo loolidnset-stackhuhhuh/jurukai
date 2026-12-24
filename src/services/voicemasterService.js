@@ -13,17 +13,40 @@ import {
     getGuildVoiceMasterRooms
 } from '../database/voicemaster.js';
 
+const OWNER_PERMISSIONS = [
+    PermissionFlagsBits.ViewChannel,
+    PermissionFlagsBits.Connect,
+    PermissionFlagsBits.ManageChannels,
+    PermissionFlagsBits.MoveMembers,
+    PermissionFlagsBits.MuteMembers,
+    PermissionFlagsBits.DeafenMembers
+];
+
+async function removeOwnerPermissions(channel, userId) {
+    await channel.permissionOverwrites.delete(userId).catch(() => {});
+}
+
+async function giveOwnerPermissions(channel, userId) {
+    await channel.permissionOverwrites.edit(userId, {
+        ViewChannel: true,
+        Connect: true,
+        ManageChannels: true,
+        MoveMembers: true,
+        MuteMembers: true,
+        DeafenMembers: true
+    });
+}
+
 export async function createVoiceMasterRoom(member, settings) {
     const guild = member.guild;
+    const category = await guild.channels.fetch(settings.category_id).catch(() => null);
 
-    const category = guild.channels.cache.get(settings.category_id);
-
-    if (!category) {
+    if (!category || category.type !== ChannelType.GuildCategory) {
         throw new Error('VoiceMaster category no longer exists.');
     }
 
     const room = await guild.channels.create({
-        name: `${member.user.username}'s Room`,
+        name: `${member.user.username}'s Room`.slice(0, 100),
         type: ChannelType.GuildVoice,
         parent: category.id,
         permissionOverwrites: [
@@ -36,14 +59,7 @@ export async function createVoiceMasterRoom(member, settings) {
             },
             {
                 id: member.id,
-                allow: [
-                    PermissionFlagsBits.ViewChannel,
-                    PermissionFlagsBits.Connect,
-                    PermissionFlagsBits.ManageChannels,
-                    PermissionFlagsBits.MoveMembers,
-                    PermissionFlagsBits.MuteMembers,
-                    PermissionFlagsBits.DeafenMembers
-                ]
+                allow: OWNER_PERMISSIONS
             }
         ],
         reason: 'VoiceMaster temporary voice room'
@@ -56,27 +72,25 @@ export async function createVoiceMasterRoom(member, settings) {
             ownerId: member.id
         });
 
-        await member.voice.setChannel(room);
+        await member.voice.setChannel(room, 'VoiceMaster room created');
+        return room;
     } catch (error) {
-        await room.delete().catch(() => {});
         await deleteVoiceMasterRoom(room.id).catch(() => {});
+        await room.delete('VoiceMaster room setup failed').catch(() => {});
         throw error;
     }
-
-    return room;
 }
 
 export async function handleVoiceMasterState(oldState, newState) {
-    const guild = newState.guild;
+    const guild = newState.guild || oldState.guild;
     const member = newState.member || oldState.member;
 
     if (!guild || !member || member.user.bot) return;
 
     const settings = await getVoiceMasterSettings(guild.id);
-
     if (!settings) return;
 
-    // Create a room when someone joins Join to Create.
+    // Create a temporary room when a member joins Join to Create.
     if (
         newState.channelId &&
         newState.channelId === settings.join_channel_id &&
@@ -87,59 +101,38 @@ export async function handleVoiceMasterState(oldState, newState) {
         } catch (error) {
             console.error('[JURUKAI VOICEMASTER] Room creation failed:', error);
         }
-
-        return;
     }
 
-    // Clean up empty temporary rooms.
-    if (oldState.channelId) {
+    // Clean up the previous temporary room after the member leaves it.
+    if (oldState.channelId && oldState.channelId !== newState.channelId) {
         const oldRoom = await getVoiceMasterRoom(oldState.channelId);
 
         if (oldRoom) {
-            const channel = guild.channels.cache.get(oldState.channelId);
+            const oldChannel = await guild.channels.fetch(oldState.channelId).catch(() => null);
 
-            if (!channel || channel.members.size === 0) {
+            if (!oldChannel || oldChannel.members.size === 0) {
                 await deleteVoiceMasterRoom(oldState.channelId);
 
-                if (channel) {
-                    await channel.delete('VoiceMaster room became empty').catch(() => {});
+                if (oldChannel) {
+                    await oldChannel.delete('VoiceMaster room became empty').catch(() => {});
                 }
 
                 return;
             }
-        }
-    }
 
-    // If the owner leaves, transfer ownership to another member.
-    if (
-        oldState.channelId &&
-        oldState.channelId === newState.channelId
-    ) {
-        return;
-    }
+            // If the owner left, assign ownership to a remaining member.
+            if (oldRoom.owner_id === member.id) {
+                const nextOwner = oldChannel.members.first();
 
-    if (oldState.channelId) {
-        const room = await getVoiceMasterRoom(oldState.channelId);
+                if (nextOwner) {
+                    await updateVoiceMasterRoomOwner(oldChannel.id, nextOwner.id);
+                    await removeOwnerPermissions(oldChannel, member.id);
+                    await giveOwnerPermissions(oldChannel, nextOwner.id);
 
-        if (room && room.owner_id === member.id) {
-            const channel = guild.channels.cache.get(oldState.channelId);
-
-            if (!channel || channel.members.size === 0) return;
-
-            const nextOwner = channel.members.first();
-
-            if (nextOwner) {
-                await updateVoiceMasterRoomOwner(
-                    channel.id,
-                    nextOwner.id
-                );
-
-                await channel.permissionOverwrites.edit(nextOwner.id, {
-                    ManageChannels: true,
-                    MoveMembers: true,
-                    MuteMembers: true,
-                    DeafenMembers: true
-                }).catch(() => {});
+                    console.log(
+                        `[JURUKAI VOICEMASTER] ${nextOwner.user.tag} is now the owner of ${oldChannel.name}.`
+                    );
+                }
             }
         }
     }
@@ -149,72 +142,61 @@ export async function getOwnedVoiceMasterRoom(member) {
     const channel = member.voice.channel;
 
     if (!channel) {
-        return {
-            error: 'You must be in a voice channel to use this button.'
-        };
+        return { error: 'You must be in a voice channel to use this button.' };
     }
 
     const room = await getVoiceMasterRoom(channel.id);
 
     if (!room) {
-        return {
-            error: 'This is not a Jurukai VoiceMaster room.'
-        };
+        return { error: 'This is not a Jurukai VoiceMaster room.' };
     }
 
     if (room.owner_id !== member.id) {
-        return {
-            error: 'Only the room owner can use this control.'
-        };
+        return { error: 'Only the room owner can use this control.' };
     }
 
-    return {
-        channel,
-        room
-    };
+    return { channel, room };
 }
 
 export async function claimVoiceMasterRoom(member) {
     const channel = member.voice.channel;
 
     if (!channel) {
-        return {
-            error: 'You must be in a voice channel to claim a room.'
-        };
+        return { error: 'You must be in a voice channel to claim a room.' };
     }
 
     const room = await getVoiceMasterRoom(channel.id);
 
     if (!room) {
-        return {
-            error: 'This is not a Jurukai VoiceMaster room.'
-        };
+        return { error: 'This is not a Jurukai VoiceMaster room.' };
     }
 
-    const currentOwner = channel.guild.members.cache.get(room.owner_id);
+    const currentOwner = await channel.guild.members
+        .fetch(room.owner_id)
+        .catch(() => null);
 
-    if (
-        currentOwner &&
-        currentOwner.voice.channelId === channel.id
-    ) {
-        return {
-            error: 'The current room owner is still in this channel.'
-        };
+    if (currentOwner?.voice.channelId === channel.id) {
+        return { error: 'The current room owner is still in this channel.' };
     }
 
     await updateVoiceMasterRoomOwner(channel.id, member.id);
+    await giveOwnerPermissions(channel, member.id);
 
-    await channel.permissionOverwrites.edit(member.id, {
-        ManageChannels: true,
-        MoveMembers: true,
-        MuteMembers: true,
-        DeafenMembers: true
-    });
+    return { success: true, channel };
+}
 
-    return {
-        success: true,
-        channel
-    };
+export async function transferVoiceMasterRoom(channel, oldOwnerId, newOwnerId) {
+    const target = await channel.guild.members.fetch(newOwnerId).catch(() => null);
+
+    if (!target || target.voice.channelId !== channel.id) {
+        return { error: 'The new owner must be in your voice channel.' };
+    }
+
+    await updateVoiceMasterRoomOwner(channel.id, newOwnerId);
+    await removeOwnerPermissions(channel, oldOwnerId);
+    await giveOwnerPermissions(channel, newOwnerId);
+
+    return { success: true, target };
 }
 
 export async function listVoiceMasterRooms(guildId) {
