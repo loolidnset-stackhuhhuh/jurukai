@@ -85,8 +85,7 @@ function createInterfaceEmbed(guild) {
     return embed;
 }
 
-function createInterfaceButtons() {
-    function createInterfaceButtons() {
+function createInterfaceButtons() 
     const rowOne = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setCustomId('vm_lock')
