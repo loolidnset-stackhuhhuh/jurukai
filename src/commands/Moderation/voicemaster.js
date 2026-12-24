@@ -79,31 +79,26 @@ function createInterfaceButtons() {
     const rowOne = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setCustomId('vm_lock')
-            .setLabel('Lock')
             .setEmoji('<:zlock_vc:1585681689378693130>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_unlock')
-            .setLabel('Unlock')
             .setEmoji('<:zunlock_vc:1585681824494125208>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_permit')
-            .setLabel('Permit')
             .setEmoji('<:zadd_vc:1585682386476081262>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_disconnect')
-            .setLabel('Disconnect')
             .setEmoji('<:zdisconnect_vc:1585682789737697431>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_ban')
-            .setLabel('Ban')
             .setEmoji('<:zban_vc:1585682892691083264>')
             .setStyle(ButtonStyle.Secondary)
     );
@@ -111,31 +106,26 @@ function createInterfaceButtons() {
     const rowTwo = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setCustomId('vm_claim')
-            .setLabel('Claim')
             .setEmoji('<:zclaim_vc:1585682928615166032>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_transfer')
-            .setLabel('Transfer')
             .setEmoji('<:ztransfer_vc:1585682970432512081>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_rename')
-            .setLabel('Rename')
             .setEmoji('<:zrename_cc:1585683005807271976>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_limit')
-            .setLabel('Limit')
             .setEmoji('<:zlimit_vc:1585683037679517817>')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_information')
-            .setLabel('Information')
             .setEmoji('<:zinfo_vc:1585683080692375552>')
             .setStyle(ButtonStyle.Secondary)
     );
