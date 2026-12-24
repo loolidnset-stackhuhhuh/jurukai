@@ -64,6 +64,44 @@ const client = new Client({
 });
 
 // ==========================================
+// DISCORD CONNECTION DIAGNOSTICS
+// ==========================================
+
+client.on('shardConnecting', id => {
+    console.log(`[DISCORD] Shard ${id} is connecting...`);
+});
+
+client.on('shardReady', id => {
+    console.log(`[DISCORD] Shard ${id} successfully connected.`);
+});
+
+client.on('shardDisconnect', (event, id) => {
+    console.error(`[DISCORD] Shard ${id} disconnected:`, event?.code, event?.reason);
+});
+
+client.on('shardReconnecting', id => {
+    console.warn(`[DISCORD] Shard ${id} is reconnecting...`);
+});
+
+client.on('shardError', (error, id) => {
+    console.error(`[DISCORD] Shard ${id} connection error:`, error);
+});
+
+client.on('shardResume', (id, replayedEvents) => {
+    console.log(`[DISCORD] Shard ${id} resumed. Replayed events: ${replayedEvents}`);
+});
+
+client.on('warn', warning => {
+    console.warn('[DISCORD] Warning:', warning);
+});
+
+client.on('debug', message => {
+    if (/gateway|websocket|heartbeat|identify|hello|ready|close|resume|reconnect/i.test(message)) {
+        console.log('[DISCORD DEBUG]', message);
+    }
+});
+
+// ==========================================
 // STATUS API
 // ==========================================
 
@@ -179,6 +217,8 @@ function startActivityRotation() {
 }
 
 client.once(Events.ClientReady, readyClient => {
+    console.log('[DISCORD] ClientReady event received.');
+
     updatePresence();
     startActivityRotation();
 
@@ -204,6 +244,10 @@ process.on('unhandledRejection', error => {
     console.error('[ALTARE] Unhandled rejection:', error);
 });
 
+process.on('uncaughtException', error => {
+    console.error('[ALTARE] Uncaught exception:', error);
+});
+
 // ==========================================
 // START BOT
 // ==========================================
@@ -221,10 +265,18 @@ async function startBot() {
         await initializeServerSetupDatabase();
         await initializeVoiceMasterDatabase();
 
+        console.log('[ALTARE] All databases initialized.');
+
         await loadCommands(client);
         await loadEvents(client);
 
+        console.log('[ALTARE] Commands and events loaded.');
+        console.log('[ALTARE] Attempting Discord login...');
+
         await client.login(token);
+
+        console.log('[ALTARE] Discord login promise resolved.');
+
     } catch (error) {
         console.error('[ALTARE] Startup failed:', error);
         process.exit(1);
