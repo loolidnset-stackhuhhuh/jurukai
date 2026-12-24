@@ -66,7 +66,7 @@ const client = new Client({
 });
 
 // ==========================================
-// NETWORK DIAGNOSTIC
+// NETWORK TEST
 // ==========================================
 
 async function testDiscordConnection() {
@@ -80,7 +80,10 @@ async function testDiscordConnection() {
         const addresses = await Promise.race([
             lookup(host, { all: true }),
             new Promise((_, reject) =>
-                setTimeout(() => reject(new Error('DNS lookup timed out')), 10000)
+                setTimeout(
+                    () => reject(new Error('DNS lookup timed out')),
+                    10000
+                )
             )
         ]);
 
@@ -102,13 +105,12 @@ async function testDiscordConnection() {
 
             const timeout = setTimeout(() => {
                 socket.destroy();
-                reject(new Error('TLS connection timed out after 10 seconds'));
+                reject(new Error('TLS connection timed out'));
             }, 10000);
 
             socket.once('secureConnect', () => {
                 clearTimeout(timeout);
                 console.log('[NETWORK TEST] TLS SUCCESS');
-                console.log('[NETWORK TEST] Secure connection to Discord established.');
                 socket.end();
                 resolve();
             });
@@ -128,6 +130,53 @@ async function testDiscordConnection() {
 }
 
 // ==========================================
+// DISCORD AUTHENTICATION TEST
+// ==========================================
+
+async function testDiscordAuthentication() {
+    console.log('[AUTH TEST] Checking Discord bot authentication...');
+
+    try {
+        const response = await fetch(
+            'https://discord.com/api/v10/gateway/bot',
+            {
+                method: 'GET',
+                headers: {
+                    Authorization: `Bot ${token}`,
+                    Accept: 'application/json'
+                },
+                signal: AbortSignal.timeout(15000)
+            }
+        );
+
+        console.log(`[AUTH TEST] HTTP STATUS: ${response.status}`);
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+
+            console.error(
+                '[AUTH TEST] Discord rejected the request:',
+                errorData.message || 'No error message provided'
+            );
+
+            return false;
+        }
+
+        const data = await response.json();
+
+        console.log('[AUTH TEST] AUTHENTICATION SUCCESS');
+        console.log('[AUTH TEST] Gateway URL:', data.url);
+        console.log('[AUTH TEST] Recommended shards:', data.shards);
+
+        return true;
+
+    } catch (error) {
+        console.error('[AUTH TEST] REQUEST FAILED:', error.message);
+        return false;
+    }
+}
+
+// ==========================================
 // DISCORD CONNECTION DIAGNOSTICS
 // ==========================================
 
@@ -140,7 +189,11 @@ client.on('shardReady', id => {
 });
 
 client.on('shardDisconnect', (event, id) => {
-    console.error(`[DISCORD] Shard ${id} disconnected:`, event?.code, event?.reason);
+    console.error(
+        `[DISCORD] Shard ${id} disconnected:`,
+        event?.code,
+        event?.reason
+    );
 });
 
 client.on('shardReconnecting', id => {
@@ -152,7 +205,9 @@ client.on('shardError', (error, id) => {
 });
 
 client.on('shardResume', (id, replayedEvents) => {
-    console.log(`[DISCORD] Shard ${id} resumed. Replayed events: ${replayedEvents}`);
+    console.log(
+        `[DISCORD] Shard ${id} resumed. Replayed events: ${replayedEvents}`
+    );
 });
 
 client.on('warn', warning => {
@@ -327,8 +382,19 @@ async function startBot() {
 
         await testDiscordConnection();
 
+        const authenticated = await testDiscordAuthentication();
+
+        if (!authenticated) {
+            console.error(
+                '[ALTARE] Authentication test failed. Discord login will not be attempted.'
+            );
+            return;
+        }
+
         console.log('[ALTARE] Attempting Discord login...');
+
         await client.login(token);
+
         console.log('[ALTARE] Discord login promise resolved.');
 
     } catch (error) {
