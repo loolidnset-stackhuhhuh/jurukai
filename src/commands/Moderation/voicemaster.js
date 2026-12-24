@@ -214,7 +214,7 @@ export default {
     embeds: [createInterfaceEmbed(guild)],
     components: createInterfaceButtons(),
     files: [
-        new AttachmentBuilder('./IMG_2862.png')
+        new AttachmentBuilder('./assets/IMG_2862.png')
     ]
 });
 
