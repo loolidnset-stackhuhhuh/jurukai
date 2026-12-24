@@ -86,30 +86,36 @@ function createInterfaceEmbed(guild) {
 }
 
 function createInterfaceButtons() {
+    function createInterfaceButtons() {
     const rowOne = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setCustomId('vm_lock')
             .setLabel('Lock')
+            .setEmoji('▣')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_unlock')
             .setLabel('Unlock')
+            .setEmoji('▢')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_permit')
             .setLabel('Permit')
+            .setEmoji('✓')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_disconnect')
             .setLabel('Disconnect')
+            .setEmoji('×')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_ban')
             .setLabel('Ban')
+            .setEmoji('⊘')
             .setStyle(ButtonStyle.Secondary)
     );
 
@@ -117,54 +123,36 @@ function createInterfaceButtons() {
         new ButtonBuilder()
             .setCustomId('vm_claim')
             .setLabel('Claim')
+            .setEmoji('♛')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_transfer')
             .setLabel('Transfer')
+            .setEmoji('⇄')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_rename')
             .setLabel('Rename')
+            .setEmoji('✎')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_limit')
             .setLabel('Limit')
+            .setEmoji('⊞')
             .setStyle(ButtonStyle.Secondary),
 
         new ButtonBuilder()
             .setCustomId('vm_information')
             .setLabel('Information')
+            .setEmoji('ⓘ')
             .setStyle(ButtonStyle.Secondary)
     );
 
     return [rowOne, rowTwo];
 }
-
-export default {
-    name: 'vm',
-    aliases: ['voicemaster'],
-    cooldown: 3,
-    handlesPermissions: true,
-    description: 'Manage the Jurukai VoiceMaster system.',
-
-    async execute(client, message, args) {
-        const guild = message.guild;
-        const subcommand = args[0]?.toLowerCase();
-
-        if (!message.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
-            return message.channel.send({
-                embeds: [
-                    createEmbed(
-                        COLORS.warning,
-                        `${EMOJIS.warning} You need **Manage Server** to use this command.`
-                    )
-                ]
-            });
-        }
-
         // ,vm command catalog
                 // ,vm command catalog
         if (!subcommand || subcommand === 'help') {
