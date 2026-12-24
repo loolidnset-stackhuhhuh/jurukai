@@ -45,8 +45,14 @@ function buildHelp(client) {
         })
         .setTitle('Command: VoiceMaster')
         .addFields({
-            name: ' ',
-            value: '```Syntax: ,vm\nExample: ,vm setup```'
+            name: 'Syntax',
+            value: [
+                '`,vm setup`',
+                '`,vm info`',
+                '`,vm config`',
+                '`,vm disable`',
+                '`,vm reset`'
+            ].join('\n')
         })
         .setFooter({ text: 'Jurukai Help' });
 }
@@ -59,80 +65,128 @@ function createInterfaceEmbed(guild) {
             iconURL: guild.iconURL({ size: 256 }) || undefined
         })
         .setThumbnail('attachment://IMG_2862.png')
-        .setDescription('Use the buttons below to control your voice channel.')
-        .addFields({
-            name: 'Button Usage',
-            value: [
-                '<:zlock_vc:1585681689378693130> **Lock**',
-                '<:zunlock_vc:1585681824494125208> **Unlock**',
-                '<:zadd_vc:1585682386476081262> **Permit**',
-                '<:zdisconnect_vc:1585682789737697431> **Disconnect**',
-                '<:zban_vc:1585682892691083264> **Ban**',
-                '<:zclaim_vc:1585682928615166032> **Claim**',
-                '<:ztransfer_vc:1585682970432512081> **Transfer**',
-                '<:zrename_cc:1585683005807271976> **Rename**',
-                '<:zlimit_vc:1585683037679517817> **Limit**',
-                '<:zinfo_vc:1585683080692375552> **Information**'
-            ].join('\n')
-        });
+        .setDescription('Use the buttons below to manage your personal voice channel.')
+        .addFields(
+            {
+                name: 'Room Access',
+                value: [
+                    '<:zlock_vc:1585681689378693130> **Lock**',
+                    '<:zunlock_vc:1585681824494125208> **Unlock**',
+                    '<:zadd_vc:1585682386476081262> **Permit**',
+                    '⊖ **Deny**',
+                    '⊕ **Allow**',
+                    '⌫ **Unban / Revoke Access**',
+                    '◉ **Hide**',
+                    '◎ **Unhide**'
+                ].join('\n'),
+                inline: true
+            },
+            {
+                name: 'Room Management',
+                value: [
+                    '<:zdisconnect_vc:1585682789737697431> **Disconnect**',
+                    '<:zban_vc:1585682892691083264> **Ban**',
+                    '<:zclaim_vc:1585682928615166032> **Claim**',
+                    '<:ztransfer_vc:1585682970432512081> **Transfer**',
+                    '<:zrename_cc:1585683005807271976> **Rename**',
+                    '<:zlimit_vc:1585683037679517817> **Limit**',
+                    '⚙ **Bitrate**',
+                    '≋ **Region**',
+                    '▤ **Room Chat**',
+                    '<:zinfo_vc:1585683080692375552> **Information**'
+                ].join('\n'),
+                inline: true
+            }
+        )
+        .setFooter({ text: 'Only the room owner can use room controls.' });
+}
+
+function makeButton(customId, emoji) {
+    return new ButtonBuilder()
+        .setCustomId(customId)
+        .setEmoji(emoji)
+        .setStyle(ButtonStyle.Secondary);
 }
 
 function createInterfaceButtons() {
     const rowOne = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setCustomId('vm_lock')
-            .setEmoji('<:zlock_vc:1585681689378693130>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_unlock')
-            .setEmoji('<:zunlock_vc:1585681824494125208>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_permit')
-            .setEmoji('<:zadd_vc:1585682386476081262>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_disconnect')
-            .setEmoji('<:zdisconnect_vc:1585682789737697431>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_ban')
-            .setEmoji('<:zban_vc:1585682892691083264>')
-            .setStyle(ButtonStyle.Secondary)
+        makeButton('vm_lock', '<:zlock_vc:1585681689378693130>'),
+        makeButton('vm_unlock', '<:zunlock_vc:1585681824494125208>'),
+        makeButton('vm_permit', '<:zadd_vc:1585682386476081262>'),
+        makeButton('vm_disconnect', '<:zdisconnect_vc:1585682789737697431>'),
+        makeButton('vm_ban', '<:zban_vc:1585682892691083264>')
     );
 
     const rowTwo = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setCustomId('vm_claim')
-            .setEmoji('<:zclaim_vc:1585682928615166032>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_transfer')
-            .setEmoji('<:ztransfer_vc:1585682970432512081>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_rename')
-            .setEmoji('<:zrename_cc:1585683005807271976>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_limit')
-            .setEmoji('<:zlimit_vc:1585683037679517817>')
-            .setStyle(ButtonStyle.Secondary),
-
-        new ButtonBuilder()
-            .setCustomId('vm_information')
-            .setEmoji('<:zinfo_vc:1585683080692375552>')
-            .setStyle(ButtonStyle.Secondary)
+        makeButton('vm_claim', '<:zclaim_vc:1585682928615166032>'),
+        makeButton('vm_transfer', '<:ztransfer_vc:1585682970432512081>'),
+        makeButton('vm_rename', '<:zrename_cc:1585683005807271976>'),
+        makeButton('vm_limit', '<:zlimit_vc:1585683037679517817>'),
+        makeButton('vm_information', '<:zinfo_vc:1585683080692375552>')
     );
 
-    return [rowOne, rowTwo];
+    const rowThree = new ActionRowBuilder().addComponents(
+        makeButton('vm_hide', '◉'),
+        makeButton('vm_unhide', '◎'),
+        makeButton('vm_allow', '⊕'),
+        makeButton('vm_deny', '⊖'),
+        makeButton('vm_unban', '⌫')
+    );
+
+    const rowFour = new ActionRowBuilder().addComponents(
+        makeButton('vm_bitrate', '⚙'),
+        makeButton('vm_region', '≋'),
+        makeButton('vm_chat', '▤'),
+        makeButton('vm_revoke', '⊗')
+    );
+
+    return [rowOne, rowTwo, rowThree, rowFour];
+}
+
+function createConfigEmbed(settings, rooms, guild) {
+    const category = guild.channels.cache.get(settings.category_id);
+    const interfaceChannel = guild.channels.cache.get(settings.interface_channel_id);
+    const joinChannel = guild.channels.cache.get(settings.join_channel_id);
+
+    return new EmbedBuilder()
+        .setColor(COLORS.info)
+        .setAuthor({
+            name: 'Jurukai VoiceMaster',
+            iconURL: guild.iconURL({ size: 256 }) || undefined
+        })
+        .setTitle('Configuration Dashboard')
+        .addFields(
+            {
+                name: 'System Status',
+                value: 'Enabled',
+                inline: true
+            },
+            {
+                name: 'Active Rooms',
+                value: String(rooms.length),
+                inline: true
+            },
+            {
+                name: 'Category',
+                value: category ? `${category}` : 'Not found',
+                inline: true
+            },
+            {
+                name: 'Interface',
+                value: interfaceChannel ? `${interfaceChannel}` : 'Not found',
+                inline: true
+            },
+            {
+                name: 'Join to Create',
+                value: joinChannel ? `${joinChannel}` : 'Not found',
+                inline: true
+            },
+            {
+                name: 'Room Controls',
+                value: 'Locking, visibility, access, bitrate, region, text chat, ownership, and room limits are managed through the interface.'
+            }
+        )
+        .setFooter({ text: 'Jurukai VoiceMaster Configuration' });
 }
 
 export default {
@@ -196,7 +250,8 @@ export default {
                                 PermissionFlagsBits.ViewChannel,
                                 PermissionFlagsBits.SendMessages,
                                 PermissionFlagsBits.EmbedLinks,
-                                PermissionFlagsBits.ReadMessageHistory
+                                PermissionFlagsBits.ReadMessageHistory,
+                                PermissionFlagsBits.AttachFiles
                             ]
                         }
                     ],
@@ -211,12 +266,12 @@ export default {
                 });
 
                 await interfaceChannel.send({
-    embeds: [createInterfaceEmbed(guild)],
-    components: createInterfaceButtons(),
-    files: [
-        new AttachmentBuilder('./assets/IMG_2862.png')
-    ]
-});
+                    embeds: [createInterfaceEmbed(guild)],
+                    components: createInterfaceButtons(),
+                    files: [
+                        new AttachmentBuilder('./assets/IMG_2862.png')
+                    ]
+                });
 
                 await saveVoiceMasterSettings({
                     guildId: guild.id,
@@ -247,14 +302,14 @@ export default {
                     embeds: [
                         createEmbed(
                             COLORS.error,
-                            `${EMOJIS.deny} VoiceMaster setup failed. Check that Jurukai has permission to manage channels.`
+                            `${EMOJIS.deny} VoiceMaster setup failed. Check that Jurukai has permission to manage channels and attach files.`
                         )
                     ]
                 });
             }
         }
 
-        if (subcommand === 'info') {
+        if (subcommand === 'info' || subcommand === 'config' || subcommand === 'dashboard') {
             const settings = await getVoiceMasterSettings(guild.id);
 
             if (!settings) {
@@ -268,43 +323,11 @@ export default {
                 });
             }
 
-            const category = guild.channels.cache.get(settings.category_id);
-            const interfaceChannel = guild.channels.cache.get(settings.interface_channel_id);
-            const joinChannel = guild.channels.cache.get(settings.join_channel_id);
             const rooms = await getGuildVoiceMasterRooms(guild.id);
 
             return message.channel.send({
                 embeds: [
-                    new EmbedBuilder()
-                        .setColor(COLORS.info)
-                        .setTitle('Jurukai VoiceMaster')
-                        .addFields(
-                            {
-                                name: 'Status',
-                                value: 'Enabled',
-                                inline: true
-                            },
-                            {
-                                name: 'Temporary Rooms',
-                                value: String(rooms.length),
-                                inline: true
-                            },
-                            {
-                                name: 'Category',
-                                value: category?.name || 'Not found',
-                                inline: true
-                            },
-                            {
-                                name: 'Interface',
-                                value: interfaceChannel ? `${interfaceChannel}` : 'Not found',
-                                inline: true
-                            },
-                            {
-                                name: 'Join to Create',
-                                value: joinChannel ? `${joinChannel}` : 'Not found',
-                                inline: true
-                            }
-                        )
+                    createConfigEmbed(settings, rooms, guild)
                 ]
             });
         }
