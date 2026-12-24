@@ -42,10 +42,10 @@ function buildHelp(client) {
             name: 'Jurukai Help',
             iconURL: client.user.displayAvatarURL({ size: 128 })
         })
-        .setTitle('Command: vm')
+        .setTitle('Command: VoiceMaster')
         .addFields({
             name: ' ',
-            value: '```Syntax: ,vm\nExample: ,vm```'
+            value: '```Syntax: ,vm\nExample: ,vm setup```'
         })
         .setFooter({ text: 'Jurukai Help' });
 }
@@ -314,7 +314,7 @@ export default {
             });
         }
 
-        if (subcommand === 'disable') {
+        if (subcommand === 'disable' || subcommand === 'reset') {
             const settings = await getVoiceMasterSettings(guild.id);
 
             if (!settings) {
@@ -353,7 +353,7 @@ export default {
                     embeds: [
                         createEmbed(
                             COLORS.success,
-                            `${EMOJIS.approve} Jurukai VoiceMaster has been disabled and its managed channels have been removed.`
+                            `${EMOJIS.approve} Jurukai VoiceMaster has been ${subcommand === 'reset' ? 'reset' : 'disabled'} and its managed channels have been removed.`
                         )
                     ]
                 });
