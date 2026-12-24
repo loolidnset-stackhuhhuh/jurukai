@@ -35,6 +35,27 @@ function createEmbed(color, description) {
         .setDescription(description);
 }
 
+function buildHelp(client) {
+    return new EmbedBuilder()
+        .setColor(0x282A2E)
+        .setAuthor({
+            name: 'Jurukai Help',
+            iconURL: client.user.displayAvatarURL({ size: 128 })
+        })
+        .setTitle('Command: vm')
+        .setDescription(
+            'Browse every VoiceMaster command and configuration surface.'
+        )
+        .addFields({
+            name: ' ',
+            value: '```Syntax: ,vm\nExample: ,vm```',
+            inline: false
+        })
+        .setFooter({
+            text: 'Jurukai Help'
+        });
+}
+
 function createInterfaceEmbed(guild) {
     const embed = new EmbedBuilder()
         .setColor(COLORS.info)
@@ -145,26 +166,13 @@ export default {
         }
 
         // ,vm command catalog
+                // ,vm command catalog
         if (!subcommand || subcommand === 'help') {
             return message.channel.send({
-                embeds: [
-                    createEmbed(
-                        COLORS.info,
-                        [
-                            '**Jurukai VoiceMaster**',
-                            '',
-                            '` ,vm setup ` — Set up VoiceMaster.',
-                            '` ,vm disable ` — Disable VoiceMaster.',
-                            '` ,vm info ` — View VoiceMaster configuration.',
-                            '` ,vm help ` — View this command catalog.',
-                            '',
-                            '**Aliases:** `,voicemaster`'
-                        ].join('\n').replaceAll('` ,', '`,')
-                    )
-                ]
+                embeds: [buildHelp(client)]
             });
         }
-
+        
         // ,vm setup
         if (subcommand === 'setup') {
             const existing = await getVoiceMasterSettings(guild.id);
